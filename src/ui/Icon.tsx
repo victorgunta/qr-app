@@ -2,7 +2,9 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 const shapes = {
   back: <Path d="M19 12H5M11 6l-6 6 6 6" />,
-  call: <Path d="M7 4h3l1.5 4-2 1.5a10 10 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 5 6a2 2 0 0 1 2-2z" />,
+  call: (
+    <Path d="M7 4h3l1.5 4-2 1.5a10 10 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 5 6a2 2 0 0 1 2-2z" />
+  ),
   close: <Path d="M6 6l12 12M18 6 6 18" />,
   copy: (
     <>

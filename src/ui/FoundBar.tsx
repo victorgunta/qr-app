@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
   bar: {
     minHeight: 80,
     marginHorizontal: 20,
-    paddingLeft: 26,
+    paddingLeft: 24,
     paddingRight: 12,
     paddingVertical: 12,
     borderRadius: 40,
@@ -55,9 +55,9 @@ const styles = StyleSheet.create({
     elevation: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   details: { flex: 1, minHeight: 56, justifyContent: 'center', gap: 2 },
-  label: { fontFamily: fonts.decoded, fontSize: 21, color: colors.pine },
+  label: { fontFamily: fonts.decoded, fontSize: 19, color: colors.pine },
   hint: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },
 });

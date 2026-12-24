@@ -111,11 +111,7 @@ export default function CameraScreen() {
         </Text>
       ) : (
         text !== null && (
-          <FoundBar
-            text={text}
-            onOpen={() => router.push(`/result/${scanId}`)}
-            onClose={close}
-          />
+          <FoundBar text={text} onOpen={() => router.push(`/result/${scanId}`)} onClose={close} />
         )
       )}
 

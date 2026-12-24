@@ -1,16 +1,5 @@
-import { DatabaseSync } from 'node:sqlite';
-
-import { createHistory, type Db } from './store';
-
-function memoryDb(): Db {
-  const db = new DatabaseSync(':memory:');
-  return {
-    execSync: (sql) => db.exec(sql),
-    runSync: (sql, params) => db.prepare(sql).run(...params),
-    getAllSync: <T>(sql: string, params: (string | number)[]) =>
-      db.prepare(sql).all(...params).map((row) => ({ ...row })) as T[],
-  };
-}
+import { memoryDb } from '../testing/memoryDb';
+import { createHistory } from './store';
 
 let h: ReturnType<typeof createHistory>;
 const texts = () => h.list().map((scan) => scan.text);

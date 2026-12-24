@@ -1,0 +1,108 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
+import { Linking, Share } from 'react-native';
+
+import ResultScreen from '../app/result/[id]';
+import { history } from '../history/db';
+
+let mockId = '1';
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
+jest.mock('expo-router', () => ({
+  router: { back: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: () => ({ id: mockId }),
+}));
+jest.mock('../history/db', () => ({
+  history: require('../history/store').createHistory(require('../testing/memoryDb').memoryDb()),
+}));
+
+const WIFI = 'WIFI:T:WPA;S:Casa;P:secret12;;';
+const open = async (text: string) => {
+  mockId = String(history.save(text, 1).id);
+  await render(<ResultScreen />);
+};
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+});
+
+test('link shows its full address and opens only on tap', async () => {
+  await open('https://google.com@evil.example/x');
+  expect(screen.getByText('evil.example/x')).toBeTruthy();
+  expect(screen.getByText('https://google.com@evil.example/x')).toBeTruthy();
+  expect(screen.getByText('Check the address before you open it.')).toBeTruthy();
+  expect(Linking.openURL).not.toHaveBeenCalled();
+  await press('Open link');
+  expect(Linking.openURL).toHaveBeenCalledWith('https://google.com@evil.example/x');
+});
+
+test.each([
+  ['tel:0245123456', 'Call'],
+  ['mailto:a@b.ro', 'Write'],
+])('%s offers %s', async (text, action) => {
+  await open(text);
+  await press(action);
+  expect(Linking.openURL).toHaveBeenCalledWith(text);
+});
+
+test('wifi', async () => {
+  await open(WIFI);
+  expect(screen.getByText('Casa')).toBeTruthy();
+  expect(screen.getByText('Wi-Fi network')).toBeTruthy();
+  await press('Copy password');
+  expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith('secret12');
+  await press('Copy');
+  expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(WIFI);
+});
+
+test('open wifi', async () => {
+  await open('WIFI:T:nopass;S:Cafe;;');
+  expect(screen.getByText('This network has no password.')).toBeTruthy();
+  expect(screen.queryByText('Copy password')).toBeNull();
+});
+
+test('plain text has no open action', async () => {
+  await open('javascript:alert(1)');
+  for (const action of ['Open link', 'Call', 'Write'])
+    expect(screen.queryByText(action)).toBeNull();
+});
+
+test('copied shows only on the button that was used', async () => {
+  await open(WIFI);
+  await press('Copy password');
+  expect(screen.getAllByText('Copied')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+});
+
+test('nothing can open it', async () => {
+  jest.mocked(Linking.openURL).mockRejectedValue(new Error('no app'));
+  await open('tel:0245123456');
+  await press('Call');
+  expect(screen.getByText('No app on this phone can open this.')).toBeTruthy();
+});
+
+test('share sends the exact text', async () => {
+  await open('  spaced\ttext ');
+  await press('Share');
+  expect(Share.share).toHaveBeenCalledWith({ message: '  spaced\ttext ' });
+});
+
+test('keep toggles', async () => {
+  await open('keep me');
+  await press('Keep');
+  expect(history.get(Number(mockId))?.kept).toBe(true);
+  await press('Kept');
+  expect(history.get(Number(mockId))?.kept).toBe(false);
+  expect(screen.getByRole('button', { name: 'Keep' })).toBeTruthy();
+});
+
+test.each(['9999', 'abc'])('missing scan %s returns to the camera', async (id) => {
+  mockId = id;
+  await render(<ResultScreen />);
+  await act(async () => {});
+  expect(router.replace).toHaveBeenCalledWith('/');
+});

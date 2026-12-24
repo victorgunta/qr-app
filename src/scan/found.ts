@@ -38,3 +38,16 @@ const PHOTO_HOLD_MS = 4000;
 export function fromPhoto(text: string, now: number): FoundState {
   return { current: { text, corners: [], seenAt: now + PHOTO_HOLD_MS }, dismissed: null };
 }
+
+/** Moves each corner away from the middle by `distance`. */
+export function grow(corners: Point[], distance: number): Point[] {
+  const midX = corners.reduce((sum, { x }) => sum + x, 0) / corners.length;
+  const midY = corners.reduce((sum, { y }) => sum + y, 0) / corners.length;
+  return corners.map(({ x, y }) => {
+    const length = Math.hypot(x - midX, y - midY) || 1;
+    return {
+      x: x + ((x - midX) / length) * distance,
+      y: y + ((y - midY) / length) * distance,
+    };
+  });
+}

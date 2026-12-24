@@ -18,10 +18,13 @@ test('bare domain root has no slash', () =>
   expect(p('https://example.com/').label).toBe('example.com'));
 test('spaces around a link are not opened', () =>
   expect(p(' https://example.com\n')).toMatchObject({ kind: 'link', url: 'https://example.com' }));
-test.each(['javascript:alert(1)', 'intent://x#Intent;end', 'file:///sdcard/a', 'example.com', 'https://'])(
-  '%s is plain text',
-  (s) => expect(p(s)).toMatchObject({ kind: 'text', label: s })
-);
+test.each([
+  'javascript:alert(1)',
+  'intent://x#Intent;end',
+  'file:///sdcard/a',
+  'example.com',
+  'https://',
+])('%s is plain text', (s) => expect(p(s)).toMatchObject({ kind: 'text', label: s }));
 test('phone', () =>
   expect(p('tel:0245123456')).toMatchObject({
     kind: 'phone',
