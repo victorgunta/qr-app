@@ -51,6 +51,10 @@
     "start": "expo start",
     "test": "jest",
     "typecheck": "tsc --noEmit",
+    "android": "expo run:android",
+    "android:release": "expo run:android --variant release",
+    "build:local": "expo prebuild --platform android && node scripts/build-apk.js",
+    "install:apk": "adb install -r android/app/build/outputs/apk/release/app-release.apk",
     "build:apk": "eas build --platform android --profile preview"
   },
   "private": true,
