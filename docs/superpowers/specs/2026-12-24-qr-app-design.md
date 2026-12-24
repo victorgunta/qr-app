@@ -4,7 +4,7 @@ Dec 24, 2026 · @Victor Gunta
 
 ## What it is
 
-An Android app that reads QR codes, copies what they say in one tap, and later turns text in a photo into a new QR code. It works offline, with no account, no ads and no server.
+An Android app that reads QR codes and barcodes, copies what they say in one tap, and later turns typed text or text in a photo into a new QR code or barcode. A barcode gives only what is encoded in it, with no product lookup. It works offline, with no account, no ads and no server.
 
 The look is direction C, Lift, on the [design canvas](https://claude.ai/artifact/Fm9KFba2bfJaX4rejyha9Y#artboard-Lift-Scan): a full-screen camera, one white sheet, and picked text that lifts off the photo.
 
@@ -19,17 +19,23 @@ The app fails if it opens a link by itself, loses text without saying so, or mak
 - **History:** the last 200 scans are stored on the phone. Keep protects a scan from being cleared, and “Clear history” removes the rest.
 - **Credit:** “crafted by dotdesignmedia.ro” sits at the bottom of the camera sheet and opens `https://dotdesignmedia.ro` in the browser.
 
+**Barcodes** are read the same way as QR codes: EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, Code 93, ITF, Codabar, Data Matrix, PDF417 and Aztec. The result screen and History name the type. In the live camera, a striped barcode is shown only after two matching reads, because these are easier to misread.
+
 The shutter and Type buttons on the canvas belong to version 2, so version 1 leaves them out and the sheet says “Point at a code”.
 
-## Version 2: text to QR code
+## Version 2: text to QR code or barcode
 
 1. The person takes a photo with the shutter, picks one from Photos, or taps Type and skips to step 4.
 2. The app finds the lines of text in the photo, all on the phone.
 3. They tap the lines they want. Picked lines lift off the photo.
 4. They correct the text in an editable box. Copy beside it takes the text without making a code.
-5. Make the code shows the finished QR code, with Share, Save image, Edit text and Keep.
+5. They choose QR code, Code 128 or EAN-13. Make the code shows the finished code, with Share, Save image, Edit text and Keep.
 
 Codes are read automatically, but text is read only after the shutter is pressed. That keeps the two from being confused.
+
+- **EAN-13** takes 12 digits and adds the check digit, or takes all 13 and refuses a wrong one.
+- **Code 128** takes letters, digits and symbols without diacritics. For text with diacritics, the app explains this and suggests a QR code. It warns above 25 characters, because the barcode gets too wide to scan.
+- **Library:** JsBarcode, which works offline.
 
 ## Rules and limits
 
