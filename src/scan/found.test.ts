@@ -1,4 +1,4 @@
-import { dismiss, isInView, nothingFound, seen } from './found';
+import { dismiss, fromPhoto, isInView, nothingFound, seen } from './found';
 
 const A = { text: 'A', corners: [{ x: 1, y: 1 }] };
 const B = { text: 'B', corners: [{ x: 9, y: 9 }] };
@@ -32,3 +32,8 @@ test('a different code shows after closing one', () =>
   expect(seen(dismiss(seen(nothingFound, A, 0), 1), B, 2).current?.text).toBe('B'));
 test('an empty code is ignored', () =>
   expect(seen(nothingFound, { text: '', corners: [] }, 0)).toEqual(nothingFound));
+test('a code from a photo is not replaced at once by the live camera', () => {
+  const s = fromPhoto('A', 0);
+  expect(seen(s, B, 3999).current?.text).toBe('A');
+  expect(seen(s, B, 4800).current?.text).toBe('B');
+});

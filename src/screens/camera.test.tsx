@@ -1,0 +1,262 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { BarcodeScanningResult } from 'expo-camera';
+import * as Camera from 'expo-camera';
+import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { AppState, BackHandler, Linking } from 'react-native';
+
+import CameraScreen from '../app/index';
+import { history } from '../history/db';
+
+let mockCameraProps: Record<string, any> | null = null;
+let mockPermission: { granted: boolean; canAskAgain: boolean } | null;
+let mockFocused = true;
+const mockRequest = jest.fn();
+const mockRefresh = jest.fn();
+
+jest.mock('expo-camera', () => ({
+  CameraView: (props: Record<string, unknown>) => {
+    mockCameraProps = props;
+    const { View } = require('react-native');
+    return <View testID="camera" />;
+  },
+  scanFromURLAsync: jest.fn(),
+  useCameraPermissions: () => [mockPermission, mockRequest, mockRefresh],
+}));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useIsFocused: () => mockFocused }));
+jest.mock('../history/db', () => ({
+  history: { save: jest.fn((text: string) => ({ id: 7, text, scannedAt: 0, kept: false })) },
+}));
+
+const WIFI = 'WIFI:T:WPA;S:Casa;P:secret12;;';
+const LINK = 'https://example.com/meniu';
+const code = (raw: string, data = raw): BarcodeScanningResult => ({
+  type: 'qr',
+  data,
+  raw,
+  cornerPoints: [
+    { x: 0, y: 0 },
+    { x: 9, y: 0 },
+    { x: 9, y: 9 },
+    { x: 0, y: 9 },
+  ],
+  bounds: { origin: { x: 0, y: 0 }, size: { width: 9, height: 9 } },
+});
+const scan = (raw: string, data?: string) =>
+  act(async () => {
+    mockCameraProps!.onBarcodeScanned(code(raw, data));
+  });
+const wait = (ms: number) =>
+  act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
+let pressBack: () => boolean | null | undefined;
+let becomeActive: () => void;
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  mockCameraProps = null;
+  mockPermission = { granted: true, canAskAgain: true };
+  mockFocused = true;
+  jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
+    pressBack = handler as typeof pressBack;
+    return { remove: () => (pressBack = () => false) };
+  });
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_, handler) => {
+    becomeActive = () => handler('active');
+    return { remove: () => {} } as any;
+  });
+});
+afterEach(() => jest.useRealTimers());
+
+test('says where to point, and has no version 2 controls', async () => {
+  await render(<CameraScreen />);
+  expect(screen.getByText('Point at a code')).toBeTruthy();
+  expect(screen.queryByText('Type')).toBeNull();
+  expect(mockCameraProps!.barcodeScannerSettings).toEqual({ barcodeTypes: ['qr'] });
+});
+
+test('one tap copies the exact text', async () => {
+  await render(<CameraScreen />);
+  await scan(WIFI, 'Casa');
+  expect(screen.getByText('Casa')).toBeTruthy();
+  await press('Copy');
+  expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(1);
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith(WIFI);
+  expect(screen.getByText('Copied')).toBeTruthy();
+  await wait(2000);
+  expect(screen.getByText('Copy')).toBeTruthy();
+});
+
+test('does not claim to have copied when the phone refuses', async () => {
+  jest.mocked(Clipboard.setStringAsync).mockRejectedValueOnce(new Error('denied'));
+  await render(<CameraScreen />);
+  await scan(LINK);
+  await press('Copy');
+  expect(screen.queryByText('Copied')).toBeNull();
+});
+
+test('a found link is never opened by itself', async () => {
+  await render(<CameraScreen />);
+  await scan(LINK);
+  await wait(10000);
+  expect(Linking.openURL).not.toHaveBeenCalled();
+});
+
+test('a scan is saved once while it stays in view', async () => {
+  await render(<CameraScreen />);
+  for (let i = 0; i < 10; i++) {
+    await scan(LINK);
+    await wait(100);
+  }
+  expect(history.save).toHaveBeenCalledTimes(1);
+  expect(history.save).toHaveBeenCalledWith(LINK, expect.any(Number));
+});
+
+test('the outline goes when the code leaves the view, and the text stays', async () => {
+  await render(<CameraScreen />);
+  await scan(LINK);
+  expect(screen.getByTestId('outline')).toBeTruthy();
+  await wait(800);
+  expect(screen.queryByTestId('outline')).toBeNull();
+  expect(screen.getByText('example.com/meniu')).toBeTruthy();
+});
+
+test('tapping the text opens details', async () => {
+  await render(<CameraScreen />);
+  await scan(LINK);
+  await press('example.com/meniu, Tap for details');
+  expect(router.push).toHaveBeenCalledWith('/result/7');
+});
+
+test('long text stays on one line', async () => {
+  await render(<CameraScreen />);
+  await scan(`first\nsecond ${'x'.repeat(2000)}`);
+  expect(screen.getByText(/^first second x+$/).props.numberOfLines).toBe(1);
+  expect(screen.getByText('Copy')).toBeTruthy();
+});
+
+test('back closes the bar, then leaves the app', async () => {
+  await render(<CameraScreen />);
+  await scan(LINK);
+  let handled: unknown;
+  await act(async () => {
+    handled = pressBack();
+  });
+  expect(handled).toBe(true);
+  expect(screen.queryByText('example.com/meniu')).toBeNull();
+  expect(pressBack()).toBe(false);
+});
+
+const pick = (width = 100, height = 100) =>
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: 'file:///a.jpg', width, height }],
+  } as ImagePicker.ImagePickerSuccessResult);
+
+test('photo with a code', async () => {
+  pick();
+  jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([code(LINK)]);
+  await render(<CameraScreen />);
+  await press('Photos');
+  expect(Camera.scanFromURLAsync).toHaveBeenCalledWith('file:///a.jpg', ['qr']);
+  expect(screen.getByText('example.com/meniu')).toBeTruthy();
+  expect(screen.queryByTestId('outline')).toBeNull();
+  expect(history.save).toHaveBeenCalledWith(LINK, expect.any(Number));
+});
+
+test('photo without a code', async () => {
+  pick();
+  jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([]);
+  await render(<CameraScreen />);
+  await press('Photos');
+  expect(screen.getByText('No QR code in this photo. Try another one.')).toBeTruthy();
+  await wait(4000);
+  expect(screen.queryByText('No QR code in this photo. Try another one.')).toBeNull();
+});
+
+test('unreadable photo', async () => {
+  pick();
+  jest.mocked(Camera.scanFromURLAsync).mockRejectedValue(new Error('bad file'));
+  await render(<CameraScreen />);
+  await press('Photos');
+  expect(screen.getByText("This photo can't be read. Try another one.")).toBeTruthy();
+});
+
+test('cancelled picker', async () => {
+  jest
+    .mocked(ImagePicker.launchImageLibraryAsync)
+    .mockResolvedValue({ canceled: true, assets: null });
+  await render(<CameraScreen />);
+  await scan(LINK);
+  await press('Photos');
+  expect(Camera.scanFromURLAsync).not.toHaveBeenCalled();
+  expect(screen.getByText('example.com/meniu')).toBeTruthy();
+  expect(screen.queryByText(/Try another one/)).toBeNull();
+});
+
+test('camera refused once', async () => {
+  mockPermission = { granted: false, canAskAgain: true };
+  await render(<CameraScreen />);
+  expect(screen.queryByTestId('camera')).toBeNull();
+  await press('Allow camera');
+  expect(mockRequest).toHaveBeenCalled();
+});
+
+test('camera refused for good still reads photos', async () => {
+  mockPermission = { granted: false, canAskAgain: false };
+  pick();
+  jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([code(LINK)]);
+  await render(<CameraScreen />);
+  await press('Open settings');
+  expect(Linking.openSettings).toHaveBeenCalled();
+  await press('Photos');
+  expect(screen.getByText('example.com/meniu')).toBeTruthy();
+});
+
+test('allowed later in settings', async () => {
+  mockPermission = { granted: false, canAskAgain: false };
+  const view = await render(<CameraScreen />);
+  await act(async () => becomeActive());
+  expect(mockRefresh).toHaveBeenCalled();
+  mockPermission = { granted: true, canAskAgain: true };
+  await view.rerender(<CameraScreen />);
+  expect(screen.getByTestId('camera')).toBeTruthy();
+});
+
+test('nothing flashes while the permission is being read', async () => {
+  mockPermission = null;
+  await render(<CameraScreen />);
+  expect(screen.queryByText('Allow the camera to scan codes')).toBeNull();
+});
+
+test('light turns on and off', async () => {
+  await render(<CameraScreen />);
+  await press('Turn on the light');
+  expect(mockCameraProps!.enableTorch).toBe(true);
+  await press('Turn off the light');
+  expect(mockCameraProps!.enableTorch).toBe(false);
+});
+
+test('camera stops while another screen is on top', async () => {
+  mockFocused = false;
+  await render(<CameraScreen />);
+  expect(screen.queryByTestId('camera')).toBeNull();
+});
+
+test('history and credit open', async () => {
+  await render(<CameraScreen />);
+  await press('History');
+  expect(router.push).toHaveBeenCalledWith('/history');
+  await fireEvent.press(screen.getByRole('link', { name: 'crafted by dotdesignmedia.ro' }));
+  expect(Linking.openURL).toHaveBeenCalledWith('https://dotdesignmedia.ro');
+});

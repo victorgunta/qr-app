@@ -21,7 +21,8 @@
         "backgroundColor": "#0F2B25",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "predictiveBackGestureEnabled": false
     },
     "plugins": [
       "expo-router",

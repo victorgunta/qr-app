@@ -47,6 +47,9 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/.superpowers/"
+    ],
+    "setupFiles": [
+      "<rootDir>/jest.setup.ts"
     ]
   }
 }

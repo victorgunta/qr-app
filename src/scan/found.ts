@@ -31,3 +31,10 @@ export function seen(state: FoundState, code: SeenCode, now: number): FoundState
 export function dismiss(state: FoundState, now: number): FoundState {
   return { current: null, dismissed: state.current && { text: state.current.text, seenAt: now } };
 }
+
+/** A photo's code gets a few seconds before the live camera may replace it. */
+const PHOTO_HOLD_MS = 4000;
+
+export function fromPhoto(text: string, now: number): FoundState {
+  return { current: { text, corners: [], seenAt: now + PHOTO_HOLD_MS }, dismissed: null };
+}
