@@ -1,7 +1,7 @@
 import { getLocales } from 'expo-localization';
 
 const en = {
-  point: 'Point at a code',
+  point: 'Point at a code or any text',
   photos: 'Photos',
   lightOn: 'Turn on the light',
   lightOff: 'Turn off the light',
@@ -33,13 +33,41 @@ const en = {
   cancel: 'Cancel',
   close: 'Close',
   cantOpen: 'No app on this phone can open this.',
+  makeCode: 'Make the code',
+  textTitle: 'Text for your code',
+  textHint: 'Tap a line in the photo to add or remove it. Fix any mistakes here.',
+  textLabel: 'Text',
+  reading: 'Reading the text…',
+  noText: 'No text in this photo. You can type it here.',
+  takePhoto: 'Take a photo of the text',
+  type: 'Type',
+  yourCode: 'Your code',
+  codeImage: 'The finished code',
+  shareCode: 'Share code',
+  saveImage: 'Save image',
+  saved: 'Saved',
+  saveFailed: "The image couldn't be saved.",
+  shareFailed: "The code couldn't be shared.",
+  makeFailed: "The code couldn't be made.",
+  editText: 'Edit text',
+  showCode: 'Code',
+  opensLink: 'Open the link when scanned',
+  writesEmail: 'Write an email when scanned',
+  callsNumber: 'Call the number when scanned',
+  dense: 'Long text makes a code that is hard to scan. Shorter is better.',
+  wide: 'Over 25 characters makes a wide barcode that is hard to scan.',
+  tooLong: 'Too long for this code. Characters to cut: {n}.',
+  oneLine: 'A barcode holds only one line. Use a QR code for more.',
+  letters: "A barcode can't hold: {n}. Use a QR code instead.",
+  digits: 'EAN-13 needs 12 or 13 digits.',
+  checkDigit: 'The last digit should be {n}.',
   credit: 'crafted by dotdesignmedia.ro',
 };
 
 export type StringKey = keyof typeof en;
 
 const ro: Record<StringKey, string> = {
-  point: 'Îndreaptă camera spre un cod',
+  point: 'Îndreaptă camera spre un cod sau un text',
   photos: 'Poze',
   lightOn: 'Aprinde lanterna',
   lightOff: 'Stinge lanterna',
@@ -71,6 +99,34 @@ const ro: Record<StringKey, string> = {
   cancel: 'Anulează',
   close: 'Închide',
   cantOpen: 'Nicio aplicație de pe telefon nu poate deschide acest cod.',
+  makeCode: 'Creează codul',
+  textTitle: 'Textul pentru cod',
+  textHint: 'Atinge un rând din poză ca să îl adaugi sau să îl scoți. Corectează aici greșelile.',
+  textLabel: 'Text',
+  reading: 'Se citește textul…',
+  noText: 'Nu există text în această poză. Îl poți scrie aici.',
+  takePhoto: 'Fotografiază textul',
+  type: 'Scrie',
+  yourCode: 'Codul tău',
+  codeImage: 'Codul creat',
+  shareCode: 'Trimite codul',
+  saveImage: 'Salvează',
+  saved: 'Salvat',
+  saveFailed: 'Imaginea nu a putut fi salvată.',
+  shareFailed: 'Codul nu a putut fi trimis.',
+  makeFailed: 'Codul nu a putut fi creat.',
+  editText: 'Editează',
+  showCode: 'Cod',
+  opensLink: 'Deschide linkul la scanare',
+  writesEmail: 'Scrie un email la scanare',
+  callsNumber: 'Sună la număr la scanare',
+  dense: 'Un text lung face codul greu de scanat. Mai scurt e mai bine.',
+  wide: 'Peste 25 de caractere, codul de bare devine lat și greu de scanat.',
+  tooLong: 'Textul e prea lung pentru acest cod. Caractere de șters: {n}.',
+  oneLine: 'Un cod de bare conține un singur rând. Pentru mai multe, folosește un cod QR.',
+  letters: 'Un cod de bare nu poate conține: {n}. Folosește un cod QR.',
+  digits: 'Pentru EAN-13 sunt necesare 12 sau 13 cifre.',
+  checkDigit: 'Ultima cifră ar trebui să fie {n}.',
   credit: 'crafted by dotdesignmedia.ro',
 };
 
@@ -82,6 +138,7 @@ export function phoneLanguage(): string | null {
   return getLocales()[0]?.languageCode ?? null;
 }
 
-export function t(key: StringKey): string {
-  return translate(key, phoneLanguage());
+/** `value` goes where the text says {n}. */
+export function t(key: StringKey, value = ''): string {
+  return translate(key, phoneLanguage()).replace('{n}', () => value);
 }
