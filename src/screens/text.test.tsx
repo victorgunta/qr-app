@@ -137,7 +137,7 @@ test('a bare address opens when scanned, unless switched off', async () => {
   await render(<TextScreen />);
   await type('dotdesignmedia.ro');
   const option = () => screen.getByRole('switch', { name: 'Open the link when scanned' });
-  expect(option().props.value).toBe(true);
+  expect(option().props.on).toBe(true);
   await press('Make the code');
   expect(openCode).toHaveBeenLastCalledWith(
     expect.objectContaining({ text: 'https://dotdesignmedia.ro' })

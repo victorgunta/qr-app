@@ -4,8 +4,10 @@ import { renderRouter } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 
 import HistoryScreen from '../app/history';
+import CodeScreen from '../app/code';
 import CameraScreen from '../app/index';
 import ResultScreen from '../app/result/[id]';
+import TextScreen from '../app/text';
 import { history } from '../history/db';
 
 let mockCameraProps: Record<string, any> | null = null;
@@ -24,6 +26,16 @@ jest.mock('../history/db', () => ({
   history: require('../history/store').createHistory(require('../testing/memoryDb').memoryDb()),
 }));
 
+const mockWritten: string[] = [];
+jest.mock('../make/files', () => ({
+  writeImage: (_: string, text: string) => {
+    mockWritten.push(text);
+    return 'file:///code.png';
+  },
+  discard: jest.fn(),
+}));
+jest.mock('rn-mlkit-ocr', () => ({ recognizeText: jest.fn() }));
+
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const start = (initialUrl: string) =>
   renderRouter(
@@ -31,6 +43,8 @@ const start = (initialUrl: string) =>
       _layout: () => <Stack screenOptions={{ headerShown: false }} />,
       index: CameraScreen,
       history: HistoryScreen,
+      text: TextScreen,
+      code: CodeScreen,
       'result/[id]': ResultScreen,
     },
     { initialUrl }
@@ -62,4 +76,20 @@ test('a scan that no longer exists leads back to one camera screen', async () =>
   await act(async () => {});
   expect(screen).toHavePathname('/');
   expect(screen.getByText('Point at a code or any text')).toBeTruthy();
+});
+
+test('from typing to a finished code, back to edit, and kept in the history', async () => {
+  const text = 'https://example.com/a%20b?c=%2F';
+  await start('/');
+  await press('Type');
+  await fireEvent.changeText(screen.getByLabelText('Text'), text);
+  await press('Make the code');
+  expect(mockWritten.at(-1)).toBe(text);
+  await press('Edit text');
+  expect(screen.getByLabelText('Text').props.value).toBe(text);
+  await fireEvent.changeText(screen.getByLabelText('Text'), `${text}!`);
+  await press('Make the code');
+  expect(mockWritten.at(-1)).toBe(`${text}!`);
+  await press('Keep');
+  expect(history.find(`${text}!`)).toMatchObject({ kept: true, type: 'qr' });
 });

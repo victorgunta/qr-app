@@ -12,7 +12,6 @@ import {
   AppState,
   BackHandler,
   Linking,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -21,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { codeTypes, readType } from '../codes/types';
+import { openText } from '../drafts';
 import { history } from '../history/db';
 import {
   dismiss,
@@ -34,10 +34,10 @@ import {
 import { decodedText, nearestToCentre } from '../scan/read';
 import { t } from '../strings';
 import { colors, fonts, radius } from '../theme';
+import { CaptureRow } from '../ui/CaptureRow';
 import { CodeOutline } from '../ui/CodeOutline';
 import { Credit } from '../ui/Credit';
 import { FoundBar } from '../ui/FoundBar';
-import { Icon } from '../ui/Icon';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { RoundButton } from '../ui/RoundButton';
 
@@ -50,6 +50,8 @@ export default function CameraScreen() {
   const { found, outlined, update } = useFoundCode();
   const [message, setMessage] = useState<string | null>(null);
   const [light, setLight] = useState(false);
+  const camera = useRef<CameraView>(null);
+  const taking = useRef(false);
 
   // The person may allow the camera in the phone's settings and come back.
   useEffect(() => {
@@ -94,11 +96,25 @@ export default function CameraScreen() {
       if (picked.canceled) return;
       const { uri, width, height } = picked.assets[0];
       const result = nearestToCentre(await scanFromURLAsync(uri, codeTypes), width, height);
-      if (!result) return setMessage(t('noCode'));
+      if (!result) return openText({ text: '', kind: 'qr', photo: { uri, width, height } });
       const { text, type } = readCode(result);
       update(() => fromPhoto(text, type, Date.now()));
     } catch {
       setMessage(t('photoFailed'));
+    }
+  };
+
+  const takePhoto = async () => {
+    if (taking.current) return;
+    taking.current = true;
+    setMessage(null);
+    try {
+      const { uri, width, height } = await camera.current!.takePictureAsync();
+      openText({ text: '', kind: 'qr', photo: { uri, width, height } });
+    } catch {
+      setMessage(t('photoFailed'));
+    } finally {
+      taking.current = false;
     }
   };
 
@@ -107,6 +123,7 @@ export default function CameraScreen() {
       <StatusBar style="light" />
       {permission?.granted && focused && (
         <CameraView
+          ref={camera}
           style={StyleSheet.absoluteFill}
           barcodeScannerSettings={{ barcodeTypes: codeTypes }}
           onBarcodeScanned={onScan}
@@ -164,14 +181,11 @@ export default function CameraScreen() {
             {t('point')}
           </Text>
         )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('photos')}
-          onPress={readPhoto}
-          style={({ pressed }) => [styles.photos, pressed && { opacity: 0.6 }]}>
-          <Icon name="photo" color={colors.pine} size={26} />
-          <Text style={styles.photosLabel}>{t('photos')}</Text>
-        </Pressable>
+        <CaptureRow
+          onPhotos={() => void readPhoto()}
+          onType={() => openText({ text: '', kind: 'qr' })}
+          onShutter={permission?.granted ? () => void takePhoto() : undefined}
+        />
         <Credit />
       </View>
     </View>
@@ -261,16 +275,4 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.muted,
   },
-  photos: {
-    minHeight: 56,
-    marginTop: 18,
-    marginBottom: 6,
-    paddingHorizontal: 28,
-    borderRadius: radius.control,
-    backgroundColor: colors.mist,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  photosLabel: { fontFamily: fonts.semibold, fontSize: 17, color: colors.pine },
 });

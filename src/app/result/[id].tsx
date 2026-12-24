@@ -4,8 +4,10 @@ import { Linking, ScrollView, Share, StyleSheet, Text, View } from 'react-native
 
 import { parseCode } from '../../codes/parse';
 import { typeName } from '../../codes/types';
+import { openCode } from '../../drafts';
 import { history } from '../../history/db';
 import type { Scan } from '../../history/store';
+import { check, kinds } from '../../make/encode';
 import { t } from '../../strings';
 import { colors, fonts } from '../../theme';
 import { ActionButton } from '../../ui/ActionButton';
@@ -26,6 +28,11 @@ function Result({ scan }: { scan: Scan }) {
   const { copied, copy } = useCopy(code.raw);
   const [kept, setKept] = useState(scan.kept);
   const [cantOpen, setCantOpen] = useState(false);
+
+  // Offered only when the new code would hold exactly what was scanned.
+  const kind = kinds.find((option) => option === scan.type);
+  const same = kind && check(kind, scan.text);
+  const canShow = same && !same.problem && same.text === scan.text;
 
   const toggleKept = () => {
     history.setKept(scan.id, !kept);
@@ -79,6 +86,13 @@ function Result({ scan }: { scan: Scan }) {
           filled={kept}
           onPress={toggleKept}
         />
+        {canShow && (
+          <ActionButton
+            icon="qr"
+            label={t('showCode')}
+            onPress={() => openCode({ text: scan.text, kind })}
+          />
+        )}
       </View>
       {code.kind === 'link' && (
         <PrimaryButton label={t('openLink')} onPress={() => open(code.url)} />

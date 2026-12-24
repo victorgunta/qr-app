@@ -4,6 +4,7 @@ import { Linking, Share } from 'react-native';
 
 import ResultScreen from '../app/result/[id]';
 import type { CodeType } from '../codes/types';
+import { openCode } from '../drafts';
 import { history } from '../history/db';
 
 let mockId = '1';
@@ -20,6 +21,8 @@ jest.mock('expo-router', () => ({
 jest.mock('../history/db', () => ({
   history: require('../history/store').createHistory(require('../testing/memoryDb').memoryDb()),
 }));
+
+jest.mock('../drafts', () => ({ openCode: jest.fn() }));
 
 const WIFI = 'WIFI:T:WPA;S:Casa;P:secret12;;';
 const open = async (text: string, type: CodeType = 'qr') => {
@@ -118,4 +121,26 @@ test('a barcode shows its type and number, and nothing to open', async () => {
     expect(screen.queryByText(action)).toBeNull();
   await press('Copy');
   expect(Clipboard.setStringAsync).toHaveBeenCalledWith('5941234567899');
+});
+
+test.each([
+  ['5941234567899', 'ean13'],
+  ['RAFT-1', 'code128'],
+  [WIFI, 'qr'],
+] as [string, 'ean13' | 'code128' | 'qr'][])(
+  '%s can be shown as a code again',
+  async (text, type) => {
+    await open(text, type);
+    await press('Code');
+    expect(openCode).toHaveBeenCalledWith({ text, kind: type });
+  }
+);
+
+test.each([
+  ['5941234567899', 'upc_a'],
+  [' spaces kept ', 'qr'],
+  ['x'.repeat(2400), 'qr'],
+] as [string, CodeType][])('no code is offered when it would differ: %#', async (text, type) => {
+  await open(text, type);
+  expect(screen.queryByRole('button', { name: 'Code' })).toBeNull();
 });

@@ -8,17 +8,20 @@ import { AppState, BackHandler, Linking } from 'react-native';
 
 import CameraScreen from '../app/index';
 import { codeTypes } from '../codes/types';
+import { openText } from '../drafts';
 import { history } from '../history/db';
 
 let mockCameraProps: Record<string, any> | null = null;
 let mockPermission: { granted: boolean; canAskAgain: boolean } | null;
 let mockFocused = true;
 const mockRequest = jest.fn();
+const mockTakePicture = jest.fn();
 const mockRefresh = jest.fn();
 
 jest.mock('expo-camera', () => ({
-  CameraView: (props: Record<string, unknown>) => {
+  CameraView: ({ ref, ...props }: { ref: React.Ref<unknown> }) => {
     mockCameraProps = props;
+    require('react').useImperativeHandle(ref, () => ({ takePictureAsync: mockTakePicture }));
     const { View } = require('react-native');
     return <View testID="camera" />;
   },
@@ -29,6 +32,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useIsFocused: () => mockFocused }));
+jest.mock('../drafts', () => ({ openText: jest.fn() }));
 jest.mock('../history/db', () => ({
   history: {
     save: jest.fn((text: string, type: string) => ({
@@ -87,10 +91,9 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-test('says where to point, and has no version 2 controls', async () => {
+test('says where to point, and reads every type', async () => {
   await render(<CameraScreen />);
-  expect(screen.getByText('Point at a code')).toBeTruthy();
-  expect(screen.queryByText('Type')).toBeNull();
+  expect(screen.getByText('Point at a code or any text')).toBeTruthy();
   expect(mockCameraProps!.barcodeScannerSettings).toEqual({ barcodeTypes: codeTypes });
 });
 
@@ -183,14 +186,13 @@ test('photo with a code', async () => {
   expect(history.save).toHaveBeenCalledWith(LINK, 'qr', expect.any(Number));
 });
 
-test('photo without a code', async () => {
-  pick();
+test('photo without a code goes on to its text', async () => {
+  pick(30, 40);
   jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([]);
   await render(<CameraScreen />);
   await press('Photos');
-  expect(screen.getByText('No code in this photo. Try another one.')).toBeTruthy();
-  await wait(4000);
-  expect(screen.queryByText('No code in this photo. Try another one.')).toBeNull();
+  const photo = { uri: 'file:///a.jpg', width: 30, height: 40 };
+  expect(openText).toHaveBeenCalledWith({ text: '', kind: 'qr', photo });
 });
 
 test('unreadable photo', async () => {
@@ -199,6 +201,8 @@ test('unreadable photo', async () => {
   await render(<CameraScreen />);
   await press('Photos');
   expect(screen.getByText("This photo can't be read. Try another one.")).toBeTruthy();
+  await wait(4000);
+  expect(screen.queryByText("This photo can't be read. Try another one.")).toBeNull();
 });
 
 test('cancelled picker', async () => {
@@ -325,4 +329,47 @@ test('a barcode in a photo is read at once, from its numeric type', async () => 
   await press('Photos');
   expect(screen.getByText('5941234567899')).toBeTruthy();
   expect(history.save).toHaveBeenCalledWith('5941234567899', 'ean13', expect.any(Number));
+});
+
+test('the shutter opens the text in the photo', async () => {
+  mockTakePicture.mockResolvedValue({ uri: 'file:///p.jpg', width: 300, height: 400 });
+  await render(<CameraScreen />);
+  await press('Take a photo of the text');
+  const photo = { uri: 'file:///p.jpg', width: 300, height: 400 };
+  expect(openText).toHaveBeenCalledWith({ text: '', kind: 'qr', photo });
+});
+
+test('two quick taps on the shutter take one photo', async () => {
+  let finish: (photo: unknown) => void = () => {};
+  mockTakePicture.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await render(<CameraScreen />);
+  await press('Take a photo of the text');
+  await press('Take a photo of the text');
+  await act(async () => finish({ uri: 'file:///p.jpg', width: 3, height: 4 }));
+  expect(mockTakePicture).toHaveBeenCalledTimes(1);
+  expect(openText).toHaveBeenCalledTimes(1);
+});
+
+test('a photo that fails says so, and the shutter works again', async () => {
+  mockTakePicture.mockRejectedValueOnce(new Error('busy'));
+  mockTakePicture.mockResolvedValueOnce({ uri: 'file:///p.jpg', width: 3, height: 4 });
+  await render(<CameraScreen />);
+  await press('Take a photo of the text');
+  expect(screen.getByText("This photo can't be read. Try another one.")).toBeTruthy();
+  await press('Take a photo of the text');
+  expect(openText).toHaveBeenCalledTimes(1);
+});
+
+test('type opens an empty text', async () => {
+  await render(<CameraScreen />);
+  await press('Type');
+  expect(openText).toHaveBeenCalledWith({ text: '', kind: 'qr' });
+});
+
+test('without the camera there is no shutter, but typing works', async () => {
+  mockPermission = { granted: false, canAskAgain: false };
+  await render(<CameraScreen />);
+  expect(screen.queryByRole('button', { name: 'Take a photo of the text' })).toBeNull();
+  await press('Type');
+  expect(openText).toHaveBeenCalled();
 });
