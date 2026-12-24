@@ -17,6 +17,7 @@
     "expo-splash-screen": "~58.0.16",
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -36,7 +37,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start --dev-client",
+    "start": "expo start",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "build:apk": "eas build --platform android --profile preview"
