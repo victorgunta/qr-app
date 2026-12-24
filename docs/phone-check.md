@@ -13,7 +13,7 @@ Things only a real phone can show. Do these before each release.
 - [ ] Holding the phone sideways still reads a code. (The outline may sit in the wrong place.)
 - [ ] A code hidden behind the white sheet is ignored.
 - [ ] The light turns on and off.
-- [ ] A photo with a code is read. A photo without one says so.
+- [ ] A photo with a code is read. A photo without one opens the text screen.
 
 ## Text from a photo
 Needs the installable app, not Expo Go.
@@ -21,6 +21,10 @@ Needs the installable app, not Expo Go.
 - [ ] Romanian letters (ă, â, î, ș, ț) are read correctly.
 - [ ] The boxes sit on the lines of text, for photos taken upright and sideways, and for photos from the gallery.
 - [ ] Tapping a line lifts it and adds it to the text. Tapping again takes it out.
+- [ ] On small print, such as a business card, the line you tap is the line that lifts.
+- [ ] The shutter works right after a fresh start of the app, and right after coming back from another screen.
+- [ ] A chosen photo with both a code and text offers "Use the text in the photo".
+- [ ] Close and the phone's Back ask before throwing away text you changed.
 - [ ] With the keyboard open, the text box and "Make the code" are both visible.
 
 ## Making codes

@@ -36,6 +36,9 @@ Codes are read automatically, but text is read only after the shutter is pressed
 - **EAN-13** takes 12 digits and adds the check digit, or takes all 13 and refuses a wrong one.
 - **Code 128** takes letters, digits and symbols without diacritics. For text with diacritics, the app explains this and suggests a QR code. It warns above 25 characters, because the barcode gets too wide to scan.
 - **Library:** JsBarcode, which works offline.
+- **Links, emails and phone numbers:** a switch decides whether the QR code acts on them when scanned or holds plain text. It starts on when the text is clearly one of these.
+- **Code** on the result screen shows a scanned code again as a clean image, when the app can make that type.
+- **A photo with both a code and text** offers “Use the text in the photo” above the found code.
 
 ## Rules and limits
 
@@ -47,7 +50,7 @@ Codes are read automatically, but text is read only after the shutter is pressed
 | Anything else | Shown as plain text |
 | Several codes in view | Live camera: stays on the first one found, outlines it, and switches once it has been out of view for 0.8 seconds. Saved images: uses the one nearest the centre. |
 | Camera permission refused | Explains why it’s needed, links to the phone’s settings, and keeps Photos working |
-| No code or no text in the image | Says so and offers another photo |
+| No code or no text in the image | A photo without a code opens the text screen. If it has no text either, the app says so and you can type it. |
 | Text over 300 characters | Warns that the code will be hard to scan |
 | Text too long for a code (about 2,300 bytes) | Blocks Make the code and says how much to cut |
 
@@ -69,8 +72,8 @@ React Native with Expo was chosen because it uses familiar JavaScript and leaves
 
 - **Language:** TypeScript, on the current stable Expo version.
 - **Scanning:** Expo’s camera package, for both live codes and saved images.
-- **Reading text:** Google’s ML Kit, through `@react-native-ml-kit/text-recognition`. It sits behind one function so it can be swapped.
-- **Making codes:** `react-native-qrcode-svg`, with medium error correction.
+- **Reading text:** Google’s ML Kit, through `rn-mlkit-ocr`. It sits behind one function so it can be swapped.
+- **Making codes:** `qrcode` with medium error correction, and JsBarcode. The app draws the PNG picture itself.
 - **Storage:** a small SQLite database on the phone.
 - **Testing:** every generated code is read back and compared with its text. A development build on a real Android phone is needed, because Expo Go can’t run the text reader.
 
