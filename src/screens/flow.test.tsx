@@ -91,5 +91,5 @@ test('from typing to a finished code, back to edit, and kept in the history', as
   await press('Make the code');
   expect(mockWritten.at(-1)).toBe(`${text}!`);
   await press('Keep');
-  expect(history.find(`${text}!`)).toMatchObject({ kept: true, type: 'qr' });
+  expect(history.find(`${text}!`, 'qr')).toMatchObject({ kept: true, type: 'qr' });
 });

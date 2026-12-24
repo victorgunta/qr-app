@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../strings';
 import { colors, fonts } from '../theme';
@@ -8,20 +8,29 @@ type Props = {
   onPhotos: () => void;
   onType: () => void;
   /** Missing while the app may not use the camera. */
-  onShutter?: () => void;
+  shutter?: { onPress: () => void; ready: boolean; busy: boolean };
 };
 
-export function CaptureRow({ onPhotos, onType, onShutter }: Props) {
+export function CaptureRow({ onPhotos, onType, shutter }: Props) {
   return (
     <View style={styles.row}>
       <Side icon="photo" label={t('photos')} onPress={onPhotos} />
-      {onShutter && (
+      {shutter && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('takePhoto')}
-          onPress={onShutter}
-          style={({ pressed }) => [styles.shutter, pressed && { opacity: 0.6 }]}>
-          <View style={styles.inner} />
+          accessibilityState={{ disabled: !shutter.ready, busy: shutter.busy }}
+          disabled={!shutter.ready}
+          onPress={shutter.onPress}
+          style={({ pressed }) => [
+            styles.shutter,
+            (pressed || !shutter.ready) && { opacity: 0.5 },
+          ]}>
+          {shutter.busy ? (
+            <ActivityIndicator size="large" color={colors.pine} />
+          ) : (
+            <View style={styles.inner} />
+          )}
         </Pressable>
       )}
       <Side icon="type" label={t('type')} onPress={onType} />

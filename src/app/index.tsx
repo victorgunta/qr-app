@@ -12,6 +12,7 @@ import {
   AppState,
   BackHandler,
   Linking,
+  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -20,8 +21,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { codeTypes, readType } from '../codes/types';
-import { openText } from '../drafts';
+import { openText, type Photo } from '../drafts';
 import { history } from '../history/db';
+import { discard } from '../make/files';
 import {
   dismiss,
   fromPhoto,
@@ -31,6 +33,7 @@ import {
   type FoundState,
   type SeenCode,
 } from '../scan/found';
+import { withinTime } from '../scan/withinTime';
 import { decodedText, nearestToCentre } from '../scan/read';
 import { t } from '../strings';
 import { colors, fonts, radius } from '../theme';
@@ -40,6 +43,7 @@ import { Credit } from '../ui/Credit';
 import { FoundBar } from '../ui/FoundBar';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { RoundButton } from '../ui/RoundButton';
+import { useLeave } from '../ui/useLeave';
 
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
@@ -51,7 +55,20 @@ export default function CameraScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [light, setLight] = useState(false);
   const camera = useRef<CameraView>(null);
-  const taking = useRef(false);
+  const showCamera = Boolean(permission?.granted && focused);
+  const [ready, setReady] = useState(false);
+  const [taking, setTaking] = useState(false);
+  // Goes up when a photo is no longer wanted: a new one was started, or the screen was left.
+  const attempt = useRef(0);
+  const [codePhoto, setCodePhoto] = useState<{ photo: Photo; text: string } | null>(null);
+  const leave = useLeave();
+
+  useEffect(() => {
+    if (showCamera) return;
+    attempt.current++;
+    setReady(false);
+    setTaking(false);
+  }, [showCamera]);
 
   // The person may allow the camera in the phone's settings and come back.
   useEffect(() => {
@@ -87,7 +104,10 @@ export default function CameraScreen() {
 
   // Saved again here because the history may have been cleared since the scan.
   const open = (scanned: SeenCode) =>
-    router.push(`/result/${history.save(scanned.text, scanned.type, Date.now()).id}`);
+    leave(() => {
+      const { id } = history.save(scanned.text, scanned.type, Date.now());
+      router.push(`/result/${id}`);
+    });
 
   const readPhoto = async () => {
     setMessage(null);
@@ -96,36 +116,53 @@ export default function CameraScreen() {
       if (picked.canceled) return;
       const { uri, width, height } = picked.assets[0];
       const result = nearestToCentre(await scanFromURLAsync(uri, codeTypes), width, height);
-      if (!result) return openText({ text: '', kind: 'qr', photo: { uri, width, height } });
+      const photo = { uri, width, height };
+      if (!result) return leave(() => openText({ text: '', kind: 'qr', photo }));
       const { text, type } = readCode(result);
       update(() => fromPhoto(text, type, Date.now()));
+      setCodePhoto({ photo, text });
     } catch {
       setMessage(t('photoFailed'));
     }
   };
 
+  // A photo with a code may hold text too. It is kept while its code shows, then deleted.
+  const photoText = codePhoto && codePhoto.text === text ? codePhoto.photo : null;
+  useEffect(() => {
+    if (!codePhoto || photoText) return;
+    discard(codePhoto.photo.uri);
+    setCodePhoto(null);
+  }, [codePhoto, photoText]);
+
   const takePhoto = async () => {
-    if (taking.current) return;
-    taking.current = true;
+    if (taking || !ready) return;
+    const id = ++attempt.current;
+    setTaking(true);
     setMessage(null);
     try {
-      const { uri, width, height } = await camera.current!.takePictureAsync();
-      openText({ text: '', kind: 'qr', photo: { uri, width, height } });
+      const { uri, width, height } = await withinTime(
+        camera.current!.takePictureAsync(),
+        10000,
+        (late) => discard(late.uri)
+      );
+      if (id !== attempt.current) return discard(uri);
+      leave(() => openText({ text: '', kind: 'qr', photo: { uri, width, height } }));
     } catch {
-      setMessage(t('photoFailed'));
+      if (id === attempt.current) setMessage(t('photoFailed'));
     } finally {
-      taking.current = false;
+      if (id === attempt.current) setTaking(false);
     }
   };
 
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      {permission?.granted && focused && (
+      {showCamera && (
         <CameraView
           ref={camera}
           style={StyleSheet.absoluteFill}
           barcodeScannerSettings={{ barcodeTypes: codeTypes }}
+          onCameraReady={() => setReady(true)}
           onBarcodeScanned={onScan}
           enableTorch={light}
         />
@@ -143,7 +180,11 @@ export default function CameraScreen() {
         ) : (
           <View />
         )}
-        <RoundButton icon="history" label={t('history')} onPress={() => router.push('/history')} />
+        <RoundButton
+          icon="history"
+          label={t('history')}
+          onPress={() => leave(() => router.push('/history'))}
+        />
       </View>
 
       <View style={styles.space} pointerEvents="none" />
@@ -154,7 +195,27 @@ export default function CameraScreen() {
         </Text>
       ) : (
         found.current && (
-          <FoundBar text={found.current.text} onOpen={() => open(found.current!)} onClose={close} />
+          <>
+            {photoText && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('usePhotoText')}
+                onPress={() =>
+                  leave(() => {
+                    setCodePhoto(null);
+                    openText({ text: '', kind: 'qr', photo: photoText });
+                  })
+                }
+                style={({ pressed }) => [styles.photoText, pressed && { opacity: 0.7 }]}>
+                <Text style={styles.photoTextLabel}>{t('usePhotoText')}</Text>
+              </Pressable>
+            )}
+            <FoundBar
+              text={found.current.text}
+              onOpen={() => open(found.current!)}
+              onClose={close}
+            />
+          </>
         )
       )}
 
@@ -183,8 +244,12 @@ export default function CameraScreen() {
         )}
         <CaptureRow
           onPhotos={() => void readPhoto()}
-          onType={() => openText({ text: '', kind: 'qr' })}
-          onShutter={permission?.granted ? () => void takePhoto() : undefined}
+          onType={() => leave(() => openText({ text: '', kind: 'qr' }))}
+          shutter={
+            permission?.granted
+              ? { onPress: () => void takePhoto(), ready, busy: taking }
+              : undefined
+          }
         />
         <Credit />
       </View>
@@ -243,6 +308,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   space: { flex: 1 },
+  photoText: {
+    alignSelf: 'center',
+    minHeight: 48,
+    marginBottom: 12,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    backgroundColor: colors.pine,
+    justifyContent: 'center',
+  },
+  photoTextLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.white },
   message: {
     marginHorizontal: 20,
     paddingHorizontal: 26,

@@ -49,8 +49,8 @@ test('quotes and diacritics survive', () =>
   expect(h.save(`O'Brutărie "ș"`, 'qr', 1).text).toBe(`O'Brutărie "ș"`));
 test('finds a scan by its text', () => {
   h.save('a', 'qr', 1);
-  expect(h.find('a')?.scannedAt).toBe(1);
-  expect(h.find('b')).toBeNull();
+  expect(h.find('a', 'qr')?.scannedAt).toBe(1);
+  expect(h.find('b', 'qr')).toBeNull();
 });
 test('missing id', () => expect(h.get(999)).toBeNull());
 test('history survives the app restarting', () => {
@@ -63,10 +63,32 @@ test('remembers the type', () => {
   expect(h.get(id)?.type).toBe('ean13');
   expect(h.list()[0].type).toBe('ean13');
 });
-test('the same number scanned as another type keeps one entry, with the latest type', () => {
-  h.save('5941234567899', 'ean13', 1);
+test('the same text as another type is its own entry', () => {
+  const ean = h.save('5941234567899', 'ean13', 1);
+  h.setKept(ean.id, true);
   h.save('5941234567899', 'qr', 2);
-  expect(h.list()).toMatchObject([{ text: '5941234567899', type: 'qr' }]);
+  expect(h.list()).toMatchObject([
+    { type: 'qr', kept: false },
+    { type: 'ean13', kept: true },
+  ]);
+  expect(h.find('5941234567899', 'ean13')?.id).toBe(ean.id);
+  expect(h.find('5941234567899', 'code128')).toBeNull();
+});
+test('history from the build that kept one entry per text is upgraded', () => {
+  const db = memoryDb();
+  db.execSync(`CREATE TABLE scans (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL UNIQUE,
+    scannedAt INTEGER NOT NULL, kept INTEGER NOT NULL DEFAULT 0, type TEXT NOT NULL DEFAULT 'qr')`);
+  db.runSync('INSERT INTO scans (id, text, scannedAt, kept, type) VALUES (?, ?, ?, ?, ?)', [
+    7,
+    'x',
+    5,
+    1,
+    'ean8',
+  ]);
+  const upgraded = createHistory(db);
+  expect(upgraded.list()).toEqual([{ id: 7, text: 'x', type: 'ean8', scannedAt: 5, kept: true }]);
+  upgraded.save('x', 'qr', 6);
+  expect(createHistory(db).list()).toHaveLength(2);
 });
 test('history from an earlier build keeps its scans, as QR codes', () => {
   const db = memoryDb();

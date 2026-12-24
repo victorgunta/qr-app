@@ -14,6 +14,7 @@ import { colors, fonts } from '../theme';
 import { ActionButton } from '../ui/ActionButton';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { RoundButton } from '../ui/RoundButton';
+import { useLeave } from '../ui/useLeave';
 
 export default function CodeScreen() {
   const { draft: id } = useLocalSearchParams<{ draft: string }>();
@@ -37,14 +38,21 @@ function Finished({ draft }: { draft: Draft }) {
   const { text, kind, fromText } = draft;
   const insets = useSafeAreaInsets();
   const [picture] = useState(() => makePicture(draft));
-  const [kept, setKept] = useState(() => history.find(text)?.kept ?? false);
+  const [kept, setKept] = useState(() => history.find(text, kind)?.kept ?? false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<StringKey | null>(null);
   const saving = useRef(false);
+  const sharing = useRef(false);
+  const leave = useLeave();
 
   const share = async (uri: string) => {
+    // Android refuses a second share while the first is open.
+    if (sharing.current) return;
+    sharing.current = true;
     setFailure(null);
-    if (!(await shareImage(uri))) setFailure('shareFailed');
+    const done = await shareImage(uri);
+    sharing.current = false;
+    if (!done) setFailure('shareFailed');
   };
   const save = async (uri: string) => {
     if (saving.current) return;
@@ -57,17 +65,17 @@ function Finished({ draft }: { draft: Draft }) {
     if (!done) setFailure('saveFailed');
   };
   const toggleKept = () => {
-    const { id } = history.find(text) ?? history.save(text, kind, Date.now());
+    const { id } = history.find(text, kind) ?? history.save(text, kind, Date.now());
     history.setKept(id, !kept);
     setKept(!kept);
   };
-  const edit = () => (fromText ? router.back() : openText({ text, kind }));
+  const edit = () => leave(() => (fromText ? router.back() : openText({ text, kind })));
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
       <StatusBar style="light" />
       <View style={styles.top}>
-        <RoundButton icon="back" label={t('back')} onPress={() => router.back()} />
+        <RoundButton icon="back" label={t('back')} onPress={() => leave(router.back)} />
         <Text accessibilityRole="header" style={styles.title}>
           {t('yourCode')}
         </Text>

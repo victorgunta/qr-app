@@ -2,14 +2,24 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 
 import TextScreen from '../app/text';
+import { router } from 'expo-router';
+import { Alert, BackHandler } from 'react-native';
+
 import { openCode, type Draft } from '../drafts';
 import { discard } from '../make/files';
 import { readText } from '../read/readText';
 
 let mockDraft: Draft | null;
+const mockFocusEffects = new Set<() => void>();
+/** Coming back from the next screen. */
+const comeBack = () => act(async () => mockFocusEffects.forEach((effect) => effect()));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => {
+    mockFocusEffects.add(effect);
+    require('react').useEffect(effect, [effect]);
+  },
   router: { back: jest.fn() },
   Redirect: () => {
     const { Text } = require('react-native');
@@ -37,6 +47,7 @@ const canMake = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocusEffects.clear();
   mockDraft = { text: '', kind: 'qr' };
   jest.mocked(readText).mockResolvedValue(LINES);
 });
@@ -142,6 +153,7 @@ test('a bare address opens when scanned, unless switched off', async () => {
   expect(openCode).toHaveBeenLastCalledWith(
     expect.objectContaining({ text: 'https://dotdesignmedia.ro' })
   );
+  await comeBack();
   await fireEvent(option(), 'valueChange', false);
   await press('Make the code');
   expect(openCode).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'dotdesignmedia.ro' }));
@@ -152,6 +164,7 @@ test('a phone number stays a number unless switched on', async () => {
   await type('0245 123 456');
   await press('Make the code');
   expect(openCode).toHaveBeenLastCalledWith(expect.objectContaining({ text: '0245 123 456' }));
+  await comeBack();
   await fireEvent(
     screen.getByRole('switch', { name: 'Call the number when scanned' }),
     'valueChange',
@@ -189,4 +202,55 @@ test('a missing draft goes back to the camera', async () => {
   mockDraft = null;
   await render(<TextScreen />);
   expect(screen.getByText('redirected')).toBeTruthy();
+});
+
+test('two quick taps make one code', async () => {
+  await render(<TextScreen />);
+  await type('Salut');
+  await press('Make the code');
+  await press('Make the code');
+  expect(openCode).toHaveBeenCalledTimes(1);
+});
+
+describe('closing', () => {
+  let ask: jest.SpyInstance;
+  beforeEach(() => {
+    ask = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  });
+
+  test('asks before throwing text away', async () => {
+    await render(<TextScreen />);
+    await type('Salut');
+    await press('Close');
+    expect(router.back).not.toHaveBeenCalled();
+    expect(ask.mock.calls[0][0]).toBe('Discard this text?');
+    const buttons = ask.mock.calls[0][2];
+    expect(buttons.map(({ text }: { text: string }) => text)).toEqual(['Cancel', 'Discard']);
+    await act(async () => buttons[1].onPress());
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  test('Android back asks too', async () => {
+    let pressBack: () => boolean = () => false;
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
+      pressBack = handler as () => boolean;
+      return { remove: () => {} };
+    });
+    await render(<TextScreen />);
+    await type('Salut');
+    let handled = false;
+    await act(async () => {
+      handled = pressBack();
+    });
+    expect(handled).toBe(true);
+    expect(ask).toHaveBeenCalled();
+  });
+
+  test('does not ask when there is nothing to lose', async () => {
+    mockDraft = { text: 'RAFT-1', kind: 'code128' };
+    await render(<TextScreen />);
+    await press('Close');
+    expect(ask).not.toHaveBeenCalled();
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
 });

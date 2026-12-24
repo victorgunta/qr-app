@@ -10,17 +10,22 @@ import CameraScreen from '../app/index';
 import { codeTypes } from '../codes/types';
 import { openText } from '../drafts';
 import { history } from '../history/db';
+import { discard } from '../make/files';
 
 let mockCameraProps: Record<string, any> | null = null;
 let mockPermission: { granted: boolean; canAskAgain: boolean } | null;
 let mockFocused = true;
+let mockStarts = true;
 const mockRequest = jest.fn();
 const mockTakePicture = jest.fn();
 const mockRefresh = jest.fn();
 
 jest.mock('expo-camera', () => ({
-  CameraView: ({ ref, ...props }: { ref: React.Ref<unknown> }) => {
+  CameraView: ({ ref, ...props }: { ref: React.Ref<unknown>; onCameraReady?: () => void }) => {
     mockCameraProps = props;
+    require('react').useEffect(() => {
+      if (mockStarts) props.onCameraReady?.();
+    }, []);
     require('react').useImperativeHandle(ref, () => ({ takePictureAsync: mockTakePicture }));
     const { View } = require('react-native');
     return <View testID="camera" />;
@@ -31,7 +36,12 @@ jest.mock('expo-camera', () => ({
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useIsFocused: () => mockFocused }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  useIsFocused: () => mockFocused,
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
+jest.mock('../make/files', () => ({ discard: jest.fn() }));
 jest.mock('../drafts', () => ({ openText: jest.fn() }));
 jest.mock('../history/db', () => ({
   history: {
@@ -78,6 +88,7 @@ beforeEach(() => {
   mockCameraProps = null;
   mockPermission = { granted: true, canAskAgain: true };
   mockFocused = true;
+  mockStarts = true;
   jest.spyOn(Linking, 'openURL').mockResolvedValue();
   jest.spyOn(Linking, 'openSettings').mockResolvedValue();
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
@@ -372,4 +383,71 @@ test('without the camera there is no shutter, but typing works', async () => {
   expect(screen.queryByRole('button', { name: 'Take a photo of the text' })).toBeNull();
   await press('Type');
   expect(openText).toHaveBeenCalled();
+});
+
+const shutter = () => screen.getByRole('button', { name: 'Take a photo of the text' });
+const PHOTO = { uri: 'file:///p.jpg', width: 3, height: 4 };
+
+test('the shutter waits for the camera to start', async () => {
+  mockStarts = false;
+  mockTakePicture.mockResolvedValue(PHOTO);
+  await render(<CameraScreen />);
+  expect(shutter().props.accessibilityState.disabled).toBe(true);
+  await act(async () => mockCameraProps!.onCameraReady());
+  expect(shutter().props.accessibilityState.disabled).toBe(false);
+});
+
+test('a camera that never answers does not block the shutter for good', async () => {
+  mockTakePicture.mockReturnValueOnce(new Promise(() => {}));
+  mockTakePicture.mockResolvedValueOnce(PHOTO);
+  await render(<CameraScreen />);
+  await fireEvent.press(shutter());
+  expect(shutter().props.accessibilityState).toMatchObject({ busy: true });
+  await wait(10000);
+  expect(screen.getByText("This photo can't be read. Try another one.")).toBeTruthy();
+  await fireEvent.press(shutter());
+  expect(openText).toHaveBeenCalledTimes(1);
+});
+
+test('a photo that arrives after leaving the screen is dropped', async () => {
+  let finish: (photo: unknown) => void = () => {};
+  mockTakePicture.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  const view = await render(<CameraScreen />);
+  await fireEvent.press(shutter());
+  mockFocused = false;
+  await view.rerender(<CameraScreen />);
+  await act(async () => finish(PHOTO));
+  expect(openText).not.toHaveBeenCalled();
+  expect(discard).toHaveBeenCalledWith('file:///p.jpg');
+});
+
+test('a photo with a code still offers its text', async () => {
+  pick(30, 40);
+  jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([code(LINK)]);
+  await render(<CameraScreen />);
+  await press('Photos');
+  await press('Use the text in the photo');
+  const photo = { uri: 'file:///a.jpg', width: 30, height: 40 };
+  expect(openText).toHaveBeenCalledWith({ text: '', kind: 'qr', photo });
+  expect(discard).not.toHaveBeenCalled();
+  expect(screen.queryByText('Use the text in the photo')).toBeNull();
+});
+
+test('the photo goes when its code is closed', async () => {
+  pick(30, 40);
+  jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([code(LINK)]);
+  await render(<CameraScreen />);
+  await press('Photos');
+  expect(discard).not.toHaveBeenCalled();
+  await act(async () => {
+    pressBack();
+  });
+  expect(discard).toHaveBeenCalledWith('file:///a.jpg');
+  expect(screen.queryByText('Use the text in the photo')).toBeNull();
+});
+
+test('a live code offers no photo text', async () => {
+  await render(<CameraScreen />);
+  await scan(LINK);
+  expect(screen.queryByText('Use the text in the photo')).toBeNull();
 });

@@ -15,6 +15,7 @@ import { CopyButton } from '../../ui/CopyButton';
 import { PrimaryButton } from '../../ui/PrimaryButton';
 import { SheetScreen } from '../../ui/SheetScreen';
 import { useCopy } from '../../ui/useCopy';
+import { useLeave } from '../../ui/useLeave';
 
 export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,6 +26,7 @@ export default function ResultScreen() {
 
 function Result({ scan }: { scan: Scan }) {
   const code = parseCode(scan.text);
+  const leave = useLeave();
   const { copied, copy } = useCopy(code.raw);
   const [kept, setKept] = useState(scan.kept);
   const [cantOpen, setCantOpen] = useState(false);
@@ -90,7 +92,7 @@ function Result({ scan }: { scan: Scan }) {
           <ActionButton
             icon="qr"
             label={t('showCode')}
-            onPress={() => openCode({ text: scan.text, kind })}
+            onPress={() => leave(() => openCode({ text: scan.text, kind }))}
           />
         )}
       </View>

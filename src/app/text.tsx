@@ -1,7 +1,9 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
+  BackHandler,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -25,6 +27,7 @@ import { KindPicker } from '../ui/KindPicker';
 import { PhotoLines } from '../ui/PhotoLines';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { RoundButton } from '../ui/RoundButton';
+import { useLeave } from '../ui/useLeave';
 
 export default function TextScreen() {
   const { draft: id } = useLocalSearchParams<{ draft: string }>();
@@ -37,14 +40,40 @@ function Editor({ draft: { photo, ...start } }: { draft: Draft }) {
   const [text, setText] = useState(start.text);
   const [kind, setKind] = useState(start.kind);
   const [acts, setActs] = useState<boolean | null>(null);
+  const [made, setMade] = useState(start.text);
   const reading = useLines(photo);
+  const leave = useLeave();
 
   const { text: ready, problem, warning } = check(kind, text);
   const suggestion = kind === 'qr' ? suggest(text) : null;
   const acting = suggestion !== null && (acts ?? suggestion.on);
   const note = problem ?? warning;
 
-  const make = () => openCode({ text: acting ? suggestion.encoded : ready, kind, fromText: true });
+  const make = () =>
+    leave(() => {
+      setMade(text);
+      openCode({ text: acting ? suggestion.encoded : ready, kind, fromText: true });
+    });
+
+  const unsaved = text.trim() !== '' && text !== made;
+  const close = () => {
+    if (!unsaved) return leave(router.back);
+    Alert.alert(t('discardTitle'), undefined, [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('discard'), style: 'destructive', onPress: () => leave(router.back) },
+    ]);
+  };
+  // Only while this screen is in front, or Back on the finished code would ask too.
+  useFocusEffect(
+    useCallback(() => {
+      if (!unsaved) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        close();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [unsaved])
+  );
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
@@ -54,6 +83,7 @@ function Editor({ draft: { photo, ...start } }: { draft: Draft }) {
           <PhotoLines
             photo={photo}
             lines={reading.lines}
+            top={insets.top + 72}
             text={text}
             onToggle={(line) => setText(toggleLine(text, line))}
           />
@@ -65,7 +95,7 @@ function Editor({ draft: { photo, ...start } }: { draft: Draft }) {
             ? [styles.over, { top: insets.top + 12 }]
             : [styles.above, { paddingTop: insets.top + 12 }]
         }>
-        <RoundButton icon="close" label={t('close')} onPress={() => router.back()} />
+        <RoundButton icon="close" label={t('close')} onPress={close} />
       </View>
 
       <View style={[styles.sheet, photo ? styles.withPhoto : { flex: 1 }]}>

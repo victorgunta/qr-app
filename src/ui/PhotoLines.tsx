@@ -13,32 +13,42 @@ import {
 } from 'react-native';
 
 import type { Photo } from '../drafts';
-import { hasLine, type Line } from '../read/lines';
+import { hasLine, touchAreas, type Area, type Line } from '../read/lines';
 import { colors, fonts } from '../theme';
 
-type Props = { photo: Photo; lines: Line[]; text: string; onToggle: (line: string) => void };
+type Props = {
+  photo: Photo;
+  lines: Line[];
+  text: string;
+  /** Room above the photo, so its first lines can be scrolled out from under the close button. */
+  top: number;
+  onToggle: (line: string) => void;
+};
 
 /** The photo, with every line of text tappable. Picked lines lift off it. */
-export function PhotoLines({ photo, lines, text, onToggle }: Props) {
+export function PhotoLines({ photo, lines, text, top, onToggle }: Props) {
   const { width } = useWindowDimensions();
   const scale = width / photo.width;
   const scroll = useRef<ScrollViewInstance>(null);
 
+  const areas = touchAreas(lines, scale, width);
   const firstLine = lines.length ? Math.min(...lines.map(({ frame }) => frame.y)) : 0;
   useEffect(() => {
     scroll.current?.scrollTo({ y: Math.max(0, firstLine * scale - 120), animated: false });
   }, [firstLine, scale]);
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+    <ScrollView
+      ref={scroll}
+      contentContainerStyle={[styles.content, lines.length > 0 && { paddingTop: top }]}>
       <View style={{ width, height: photo.height * scale }}>
         <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} />
         {lines.map((line, i) => (
           <LineButton
             key={i}
             line={line}
-            scale={scale}
-            room={width}
+            area={areas[i]}
+            size={line.frame.height * scale}
             picked={hasLine(text, line.text)}
             onPress={() => onToggle(line.text)}
           />
@@ -50,34 +60,29 @@ export function PhotoLines({ photo, lines, text, onToggle }: Props) {
 
 type LineProps = {
   line: Line;
-  scale: number;
-  room: number;
+  area: Area;
+  /** The line's height on screen. */
+  size: number;
   picked: boolean;
   onPress: () => void;
 };
 
-function LineButton({ line: { text, frame }, scale, room, picked, onPress }: LineProps) {
-  // At least a finger tall, centred on the line in the photo.
-  const height = Math.max(36, frame.height * scale + 8);
-  const left = Math.max(4, frame.x * scale - 8);
-  const place = {
-    left,
-    top: (frame.y + frame.height / 2) * scale - height / 2,
-    height,
-    width: Math.min(frame.width * scale + 24, room - left - 4),
-  };
+function LineButton({ line: { text }, area, size, picked, onPress }: LineProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={text}
       accessibilityState={{ selected: picked }}
       onPress={onPress}
-      style={[styles.line, place, picked && { zIndex: 1 }]}>
-      {picked ? (
-        <Strip text={text} size={Math.min(30, Math.max(14, frame.height * scale * 0.72))} />
-      ) : (
-        <View style={styles.found} />
-      )}
+      style={[styles.line, area, picked && { zIndex: 1 }]}>
+      {/* Drawn at the line's own size, and never in the way of a tap on its neighbour. */}
+      <View pointerEvents="none" style={{ height: picked ? Math.max(22, size + 10) : size + 4 }}>
+        {picked ? (
+          <Strip text={text} size={Math.min(30, Math.max(13, size * 0.72))} />
+        ) : (
+          <View style={styles.found} />
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -112,7 +117,7 @@ function Strip({ text, size }: { text: string; size: number }) {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: 'center' },
-  line: { position: 'absolute' },
+  line: { position: 'absolute', justifyContent: 'center' },
   found: {
     flex: 1,
     borderRadius: 6,

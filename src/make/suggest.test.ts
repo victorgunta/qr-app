@@ -7,6 +7,10 @@ test.each([
 ])('%s can open as a link', (text, encoded) =>
   expect(suggest(text)).toEqual({ label: 'opensLink', encoded, on: true })
 );
+test.each(['Str.Libertatii', 'Dr.Popescu', 'ion.popescu', '3.buc'])(
+  '%s may be a link, but only if asked',
+  (text) => expect(suggest(text)).toMatchObject({ label: 'opensLink', on: false })
+);
 test('an email', () =>
   expect(suggest('contact@example.com')).toEqual({
     label: 'writesEmail',

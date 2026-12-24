@@ -1,4 +1,4 @@
-import { hasLine, inReadingOrder, toggleLine } from './lines';
+import { hasLine, inReadingOrder, toggleLine, touchAreas } from './lines';
 
 const frame = (x: number, y: number) => ({ x, y, width: 10, height: 10 });
 
@@ -33,3 +33,34 @@ test('blocks run from top to bottom, and a block keeps its own lines together', 
       },
     ]).map(({ text }) => text)
   ).toEqual(['a', 'c', 'd']));
+
+const stack = (spacing: number, height: number) =>
+  [0, 1, 2, 3].map((i) => ({
+    text: String(i),
+    frame: { x: 40, y: 100 + i * spacing, width: 200, height },
+  }));
+/** Which lines would take a tap at the middle of line i. */
+const tapped = (lines: ReturnType<typeof stack>, i: number) => {
+  const areas = touchAreas(lines, 1, 390);
+  const y = lines[i].frame.y + lines[i].frame.height / 2;
+  return areas.flatMap((area, j) => (y >= area.top && y < area.top + area.height ? [j] : []));
+};
+test.each([
+  [40, 24],
+  [20, 14],
+  [15, 11],
+  [8.6, 6],
+])('with lines %f apart, a tap picks the line under the finger', (spacing, height) => {
+  const lines = stack(spacing, height);
+  expect(lines.map((_, i) => tapped(lines, i))).toEqual([[0], [1], [2], [3]]);
+});
+test('a line on its own is a finger tall', () => {
+  const [area] = touchAreas([stack(0, 10)[0]], 1, 390);
+  expect(area.height).toBe(48);
+  expect(area.top + area.height / 2).toBe(105);
+});
+test('columns side by side do not shrink each other', () => {
+  const [left] = stack(0, 10);
+  const right = { text: 'r', frame: { ...left.frame, x: 260, y: 104, width: 100 } };
+  expect(touchAreas([left, right], 1, 390).map(({ height }) => height)).toEqual([48, 48]);
+});

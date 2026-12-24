@@ -11,6 +11,7 @@ let mockId = '1';
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
   router: { back: jest.fn() },
   Redirect: ({ href }: { href: string }) => {
     const { Text } = require('react-native');
