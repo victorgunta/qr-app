@@ -260,3 +260,36 @@ test('history and credit open', async () => {
   await fireEvent.press(screen.getByRole('link', { name: 'crafted by dotdesignmedia.ro' }));
   expect(Linking.openURL).toHaveBeenCalledWith('https://dotdesignmedia.ro');
 });
+
+test('a code the person cannot see does not take the bar', async () => {
+  await render(<CameraScreen />);
+  await fireEvent(screen.getByTestId('sheet'), 'layout', { nativeEvent: { layout: { y: 600 } } });
+  const at = (raw: string, x: number, y: number) =>
+    act(async () => {
+      mockCameraProps!.onBarcodeScanned({
+        ...code(raw),
+        cornerPoints: [
+          { x, y },
+          { x: x + 40, y },
+          { x: x + 40, y: y + 40 },
+          { x, y: y + 40 },
+        ],
+      });
+    });
+  await at('left of the screen', -120, 300);
+  await at('behind the sheet', 150, 640);
+  expect(screen.queryByText('Copy')).toBeNull();
+  expect(history.save).not.toHaveBeenCalled();
+  await at('in view', 150, 300);
+  expect(screen.getByText('in view')).toBeTruthy();
+});
+
+test('a scan still shows when it cannot be saved', async () => {
+  jest.mocked(history.save).mockImplementationOnce(() => {
+    throw new Error('disk is full');
+  });
+  await render(<CameraScreen />);
+  await scan(LINK);
+  await press('Copy');
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith(LINK);
+});

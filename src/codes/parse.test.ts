@@ -56,3 +56,31 @@ test('wifi without a name is plain text', () =>
   expect(p('WIFI:T:WPA;P:x;;')).toMatchObject({ kind: 'text' }));
 test('raw is never changed', () =>
   expect(p('  https://example.com\n').raw).toBe('  https://example.com\n'));
+
+const address = (raw: string) => {
+  const code = p(raw);
+  return code.kind === 'link' ? code.address : null;
+};
+test('lookalike letters are shown as they really are', () => {
+  expect(p('https://\u0430\u0440\u0440\u04cf\u0435.com/login').label).toBe(
+    'xn--80ak6aa92e.com/login'
+  );
+  expect(address('https://\u0430\u0440\u0440\u04cf\u0435.com/login')).toBe(
+    'https://xn--80ak6aa92e.com/login'
+  );
+});
+test('right-to-left letters cannot move another site to the front', () => {
+  const raw = 'https://\u05d0.evil.example/\u05d0/google.com';
+  expect(p(raw).label).toBe('xn--4db.evil.example/%D7%90/google.com');
+  expect(p(raw)).toMatchObject({ raw, url: raw });
+});
+test('invisible characters are made visible', () =>
+  expect(p('https://evil.example/\u202Emoc.elgoog\u200B').label).toBe(
+    'evil.example/%E2%80%AEmoc.elgoog%E2%80%8B'
+  ));
+test('Romanian letters in a path stay readable', () =>
+  expect(p('https://example.com/brut\u0103rie').label).toBe('example.com/brut\u0103rie'));
+test('the full address keeps a disguising user name', () =>
+  expect(address('https://google.com@evil.example/x')).toBe('https://google.com@evil.example/x'));
+test('a broken letter does not crash', () =>
+  expect(() => p('https://\uD800.example/\uDFFF')).not.toThrow());

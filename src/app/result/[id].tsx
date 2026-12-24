@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Linking, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { parseCode } from '../../codes/parse';
@@ -17,11 +17,7 @@ export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [scan] = useState(() => (/^\d+$/.test(id) ? history.get(Number(id)) : null));
 
-  useEffect(() => {
-    if (!scan) router.replace('/');
-  }, [scan]);
-
-  return scan && <Result scan={scan} />;
+  return scan ? <Result scan={scan} /> : <Redirect href="/" />;
 }
 
 function Result({ scan }: { scan: Scan }) {
@@ -48,7 +44,7 @@ function Result({ scan }: { scan: Scan }) {
         {code.kind === 'link' && (
           <>
             <Text selectable style={styles.note}>
-              {code.url}
+              {code.address}
             </Text>
             <Text style={styles.note}>{t('checkAddress')}</Text>
           </>

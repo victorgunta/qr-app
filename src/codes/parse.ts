@@ -1,15 +1,19 @@
+import punycode from 'punycode/';
+
 export type ParsedCode = {
   /** The decoded text, unchanged. This is what Copy and Share use. */
   raw: string;
   /** The large text on screen. */
   label: string;
-} & (
-  | { kind: 'link'; url: string }
-  | { kind: 'phone'; url: string }
-  | { kind: 'email'; url: string }
-  | { kind: 'wifi'; password: string | null }
-  | { kind: 'text' }
-);
+} &
+  /** `address` is the full link, safe to show. `url` is the one to open. */
+  (
+    | { kind: 'link'; url: string; address: string }
+    | { kind: 'phone'; url: string }
+    | { kind: 'email'; url: string }
+    | { kind: 'wifi'; password: string | null }
+    | { kind: 'text' }
+  );
 
 export function parseCode(raw: string): ParsedCode {
   const text = raw.trim();
@@ -23,13 +27,29 @@ export function parseCode(raw: string): ParsedCode {
 
 // Split by hand: the phone's own URL class can behave differently from Node's.
 function parseLink(raw: string, text: string): ParsedCode | null {
-  const match = /^https?:\/\/([^/?#\\\s]+)(\S*)$/i.exec(text);
+  const match = /^(https?:\/\/)([^/?#\\\s]+)(\S*)$/i.exec(text);
   if (!match) return null;
-  const [, authority, rest] = match;
+  const [, scheme, authority, rest] = match;
   // What comes before the last @ is a user name, often used to imitate another site.
-  const host = authority.slice(authority.lastIndexOf('@') + 1).toLowerCase();
+  const userEnd = authority.lastIndexOf('@') + 1;
+  const host = punycode.toASCII(authority.slice(userEnd).toLowerCase());
   if (!host) return null;
-  return { kind: 'link', raw, url: text, label: host + (rest === '/' ? '' : rest) };
+  return {
+    kind: 'link',
+    raw,
+    url: text,
+    label: plainOrder(host + (rest === '/' ? '' : rest)),
+    address: plainOrder(scheme + authority.slice(0, userEnd) + host + rest),
+  };
+}
+
+// Invisible characters, and letters written right to left, can reorder an address on screen
+// so that it seems to start with another site's name. Browsers encode them the same way.
+const REORDERING =
+  /[\u0000-\u001F\u007F-\u009F\u00AD\u0590-\u08FF\u200B-\u200F\u2028-\u202F\u2060-\u206F\uFB1D-\uFDFF\uFE70-\uFEFF]/g;
+
+function plainOrder(address: string): string {
+  return address.replace(REORDERING, encodeURIComponent);
 }
 
 function parsePhone(raw: string, text: string): ParsedCode | null {

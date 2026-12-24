@@ -60,3 +60,14 @@ test('empty history', async () => {
   expect(screen.getByText('Codes you scan appear here.')).toBeTruthy();
   expect(screen.queryByText('Clear history')).toBeNull();
 });
+
+test('dates avoid options that Android may not support', async () => {
+  const format = jest.spyOn(Date.prototype, 'toLocaleString');
+  history.save('a', 1);
+  await render(<HistoryScreen />);
+  expect(format).toHaveBeenCalled();
+  for (const [, options] of format.mock.calls) {
+    expect(options).not.toHaveProperty('dateStyle');
+    expect(options).not.toHaveProperty('timeStyle');
+  }
+});

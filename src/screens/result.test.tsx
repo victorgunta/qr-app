@@ -1,6 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
 import { Linking, Share } from 'react-native';
 
 import ResultScreen from '../app/result/[id]';
@@ -10,7 +9,11 @@ let mockId = '1';
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), replace: jest.fn() },
+  router: { back: jest.fn() },
+  Redirect: ({ href }: { href: string }) => {
+    const { Text } = require('react-native');
+    return <Text>{`redirect to ${href}`}</Text>;
+  },
   useLocalSearchParams: () => ({ id: mockId }),
 }));
 jest.mock('../history/db', () => ({
@@ -103,6 +106,5 @@ test('keep toggles', async () => {
 test.each(['9999', 'abc'])('missing scan %s returns to the camera', async (id) => {
   mockId = id;
   await render(<ResultScreen />);
-  await act(async () => {});
-  expect(router.replace).toHaveBeenCalledWith('/');
+  expect(screen.getByText('redirect to /')).toBeTruthy();
 });

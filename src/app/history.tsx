@@ -53,8 +53,11 @@ export default function HistoryScreen() {
 function Row({ scan }: { scan: Scan }) {
   const label = parseCode(scan.text).label.replace(/\s+/g, ' ');
   const date = new Date(scan.scannedAt).toLocaleString(phoneLanguage() === 'ro' ? 'ro' : 'en', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
   return (
     <Pressable

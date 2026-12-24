@@ -8,11 +8,20 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  BackHandler,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { history } from '../history/db';
-import { dismiss, fromPhoto, nothingFound, seen, type FoundState } from '../scan/found';
+import { dismiss, fromPhoto, isOnScreen, nothingFound, seen, type FoundState } from '../scan/found';
 import { decodedText, nearestToCentre } from '../scan/read';
 import { t } from '../strings';
 import { colors, fonts, radius } from '../theme';
@@ -25,9 +34,11 @@ import { RoundButton } from '../ui/RoundButton';
 
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const sheetTop = useRef(height);
   const focused = useIsFocused();
   const [permission, requestPermission, refreshPermission] = useCameraPermissions();
-  const { found, scanId, outlined, update } = useFoundCode();
+  const { found, outlined, update } = useFoundCode();
   const [message, setMessage] = useState<string | null>(null);
   const [light, setLight] = useState(false);
 
@@ -59,8 +70,12 @@ export default function CameraScreen() {
 
   const onScan = (result: BarcodeScanningResult) => {
     const code = { text: decodedText(result), corners: result.cornerPoints };
+    if (!isOnScreen(code.corners, width, sheetTop.current)) return;
     update((state) => seen(state, code, Date.now()));
   };
+
+  // Saved again here because the history may have been cleared since the scan.
+  const open = (scanned: string) => router.push(`/result/${history.save(scanned, Date.now()).id}`);
 
   const readPhoto = async () => {
     setMessage(null);
@@ -110,12 +125,15 @@ export default function CameraScreen() {
           {message}
         </Text>
       ) : (
-        text !== null && (
-          <FoundBar text={text} onOpen={() => router.push(`/result/${scanId}`)} onClose={close} />
-        )
+        text !== null && <FoundBar text={text} onOpen={() => open(text)} onClose={close} />
       )}
 
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 8 }]}>
+      <View
+        testID="sheet"
+        onLayout={({ nativeEvent }) => {
+          sheetTop.current = nativeEvent.layout.y;
+        }}
+        style={[styles.sheet, { paddingBottom: insets.bottom + 8 }]}>
         {permission && !permission.granted ? (
           <View style={styles.ask}>
             <Text accessibilityRole="header" style={styles.askTitle}>
@@ -152,7 +170,6 @@ function useFoundCode() {
   const latest = useRef(nothingFound);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [found, setFound] = useState(nothingFound);
-  const [scanId, setScanId] = useState<number | null>(null);
   const [outlined, setOutlined] = useState(false);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -164,7 +181,11 @@ function useFoundCode() {
     latest.current = after;
     setFound(after);
     if (after.current && after.current.text !== before.current?.text) {
-      setScanId(history.save(after.current.text, Date.now()).id);
+      try {
+        history.save(after.current.text, Date.now());
+      } catch {
+        // A full phone must not stop the text from being shown and copied.
+      }
     }
     if (after.current !== before.current) {
       clearTimeout(timer.current);
@@ -173,7 +194,7 @@ function useFoundCode() {
     }
   };
 
-  return { found, scanId, outlined, update };
+  return { found, outlined, update };
 }
 
 const styles = StyleSheet.create({

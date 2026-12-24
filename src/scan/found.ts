@@ -39,10 +39,23 @@ export function fromPhoto(text: string, now: number): FoundState {
   return { current: { text, corners: [], seenAt: now + PHOTO_HOLD_MS }, dismissed: null };
 }
 
+/** The camera also reads codes just outside the screen or behind the sheet. Skip those. */
+export function isOnScreen(corners: Point[], width: number, height: number): boolean {
+  if (corners.length === 0) return true;
+  const { x, y } = middle(corners);
+  return x >= 0 && x <= width && y >= 0 && y <= height;
+}
+
+export function middle(corners: Point[]): Point {
+  return {
+    x: corners.reduce((sum, { x }) => sum + x, 0) / corners.length,
+    y: corners.reduce((sum, { y }) => sum + y, 0) / corners.length,
+  };
+}
+
 /** Moves each corner away from the middle by `distance`. */
 export function grow(corners: Point[], distance: number): Point[] {
-  const midX = corners.reduce((sum, { x }) => sum + x, 0) / corners.length;
-  const midY = corners.reduce((sum, { y }) => sum + y, 0) / corners.length;
+  const { x: midX, y: midY } = middle(corners);
   return corners.map(({ x, y }) => {
     const length = Math.hypot(x - midX, y - midY) || 1;
     return {
