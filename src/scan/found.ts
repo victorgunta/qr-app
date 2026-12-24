@@ -1,9 +1,13 @@
+import { isStriped, type CodeType } from '../codes/types';
+
 export type Point = { x: number; y: number };
-export type SeenCode = { text: string; corners: Point[] };
+export type SeenCode = { text: string; type: CodeType; corners: Point[] };
 
 export type FoundState = {
   current: (SeenCode & { seenAt: number }) | null;
   dismissed: { text: string; seenAt: number } | null;
+  /** A striped barcode read once, waiting for a second read that matches. */
+  candidate: { text: string; type: CodeType; seenAt: number } | null;
 };
 
 /** How long a code still counts as in view after the camera last reported it. */
@@ -11,7 +15,7 @@ const IN_VIEW_MS = 800;
 /** How long a closed code must be out of view before it can show again. */
 const CLOSED_MS = 2000;
 
-export const nothingFound: FoundState = { current: null, dismissed: null };
+export const nothingFound: FoundState = { current: null, dismissed: null, candidate: null };
 
 export function isInView({ current }: FoundState, now: number): boolean {
   return current !== null && now - current.seenAt < IN_VIEW_MS;
@@ -20,23 +24,29 @@ export function isInView({ current }: FoundState, now: number): boolean {
 /** The camera reports one code per frame, so with two in view the first one keeps its place. */
 export function seen(state: FoundState, code: SeenCode, now: number): FoundState {
   if (!code.text) return state;
-  const { current, dismissed } = state;
-  if (current && current.text !== code.text && isInView(state, now)) return state;
-  if (dismissed?.text === code.text && now - dismissed.seenAt < CLOSED_MS) {
-    return { ...state, dismissed: { ...dismissed, seenAt: now } };
+  const { current, dismissed, candidate } = state;
+  const { text, type, corners } = code;
+  if (current?.text === text) return { ...state, current: { ...current, corners, seenAt: now } };
+  if (isInView(state, now)) return state;
+  if (dismissed?.text === text && now - dismissed.seenAt < CLOSED_MS) {
+    return { ...state, dismissed: { text, seenAt: now } };
   }
-  return { current: { ...code, seenAt: now }, dismissed };
+  const matches =
+    candidate?.text === text && candidate.type === type && now - candidate.seenAt < IN_VIEW_MS;
+  if (isStriped(type) && !matches) return { ...state, candidate: { text, type, seenAt: now } };
+  return { current: { ...code, seenAt: now }, dismissed, candidate: null };
 }
 
 export function dismiss(state: FoundState, now: number): FoundState {
-  return { current: null, dismissed: state.current && { text: state.current.text, seenAt: now } };
+  const { current } = state;
+  return { ...nothingFound, dismissed: current && { text: current.text, seenAt: now } };
 }
 
 /** A photo's code gets a few seconds before the live camera may replace it. */
 const PHOTO_HOLD_MS = 4000;
 
-export function fromPhoto(text: string, now: number): FoundState {
-  return { current: { text, corners: [], seenAt: now + PHOTO_HOLD_MS }, dismissed: null };
+export function fromPhoto(text: string, type: CodeType, now: number): FoundState {
+  return { ...nothingFound, current: { text, type, corners: [], seenAt: now + PHOTO_HOLD_MS } };
 }
 
 /** The camera also reads codes just outside the screen or behind the sheet. Skip those. */

@@ -1,3 +1,5 @@
+import type { CodeType } from '../codes/types';
+
 /** The part of expo-sqlite the store needs, so tests can use Node's own SQLite. */
 export type Db = {
   execSync(sql: string): void;
@@ -5,12 +7,12 @@ export type Db = {
   getAllSync<T>(sql: string, params: (string | number)[]): T[];
 };
 
-export type Scan = { id: number; text: string; scannedAt: number; kept: boolean };
+export type Scan = { id: number; text: string; type: CodeType; scannedAt: number; kept: boolean };
 
 type Row = Omit<Scan, 'kept'> & { kept: number };
 
 const LIMIT = 200;
-const COLUMNS = 'id, text, scannedAt, kept';
+const COLUMNS = 'id, text, type, scannedAt, kept';
 
 const toScan = (row: Row): Scan => ({ ...row, kept: row.kept === 1 });
 
@@ -20,17 +22,23 @@ export function createHistory(db: Db) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       text TEXT NOT NULL UNIQUE,
       scannedAt INTEGER NOT NULL,
-      kept INTEGER NOT NULL DEFAULT 0
+      kept INTEGER NOT NULL DEFAULT 0,
+      type TEXT NOT NULL DEFAULT 'qr'
     )`
   );
+  // The first build read only QR codes and had no type column.
+  const columns = db.getAllSync<{ name: string }>('PRAGMA table_info(scans)', []);
+  if (!columns.some(({ name }) => name === 'type')) {
+    db.execSync("ALTER TABLE scans ADD COLUMN type TEXT NOT NULL DEFAULT 'qr'");
+  }
 
   return {
     /** Scanning the same text again moves it to the top instead of adding a copy. */
-    save(text: string, now: number): Scan {
+    save(text: string, type: CodeType, now: number): Scan {
       db.runSync(
-        `INSERT INTO scans (text, scannedAt) VALUES (?, ?)
-         ON CONFLICT (text) DO UPDATE SET scannedAt = excluded.scannedAt`,
-        [text, now]
+        `INSERT INTO scans (text, type, scannedAt) VALUES (?, ?, ?)
+         ON CONFLICT (text) DO UPDATE SET type = excluded.type, scannedAt = excluded.scannedAt`,
+        [text, type, now]
       );
       db.runSync(
         `DELETE FROM scans WHERE kept = 0 AND id NOT IN (

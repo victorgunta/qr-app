@@ -20,8 +20,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { codeTypes, readType } from '../codes/types';
 import { history } from '../history/db';
-import { dismiss, fromPhoto, isOnScreen, nothingFound, seen, type FoundState } from '../scan/found';
+import {
+  dismiss,
+  fromPhoto,
+  isOnScreen,
+  nothingFound,
+  seen,
+  type FoundState,
+  type SeenCode,
+} from '../scan/found';
 import { decodedText, nearestToCentre } from '../scan/read';
 import { t } from '../strings';
 import { colors, fonts, radius } from '../theme';
@@ -69,13 +78,14 @@ export default function CameraScreen() {
   }, [focused, text]);
 
   const onScan = (result: BarcodeScanningResult) => {
-    const code = { text: decodedText(result), corners: result.cornerPoints };
+    const code = readCode(result);
     if (!isOnScreen(code.corners, width, sheetTop.current)) return;
     update((state) => seen(state, code, Date.now()));
   };
 
   // Saved again here because the history may have been cleared since the scan.
-  const open = (scanned: string) => router.push(`/result/${history.save(scanned, Date.now()).id}`);
+  const open = (scanned: SeenCode) =>
+    router.push(`/result/${history.save(scanned.text, scanned.type, Date.now()).id}`);
 
   const readPhoto = async () => {
     setMessage(null);
@@ -83,9 +93,10 @@ export default function CameraScreen() {
       const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
       if (picked.canceled) return;
       const { uri, width, height } = picked.assets[0];
-      const code = nearestToCentre(await scanFromURLAsync(uri, ['qr']), width, height);
-      if (code) update(() => fromPhoto(decodedText(code), Date.now()));
-      else setMessage(t('noCode'));
+      const result = nearestToCentre(await scanFromURLAsync(uri, codeTypes), width, height);
+      if (!result) return setMessage(t('noCode'));
+      const { text, type } = readCode(result);
+      update(() => fromPhoto(text, type, Date.now()));
     } catch {
       setMessage(t('photoFailed'));
     }
@@ -97,7 +108,7 @@ export default function CameraScreen() {
       {permission?.granted && focused && (
         <CameraView
           style={StyleSheet.absoluteFill}
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          barcodeScannerSettings={{ barcodeTypes: codeTypes }}
           onBarcodeScanned={onScan}
           enableTorch={light}
         />
@@ -125,7 +136,9 @@ export default function CameraScreen() {
           {message}
         </Text>
       ) : (
-        text !== null && <FoundBar text={text} onOpen={() => open(text)} onClose={close} />
+        found.current && (
+          <FoundBar text={found.current.text} onOpen={() => open(found.current!)} onClose={close} />
+        )
       )}
 
       <View
@@ -165,6 +178,15 @@ export default function CameraScreen() {
   );
 }
 
+function readCode(result: BarcodeScanningResult): SeenCode {
+  return {
+    text: decodedText(result),
+    // Only known types are asked for, so the fallback is never expected.
+    type: readType(result.type) ?? 'qr',
+    corners: result.cornerPoints,
+  };
+}
+
 /** Keeps the current code, saves each new one once, and knows whether to outline it. */
 function useFoundCode() {
   const latest = useRef(nothingFound);
@@ -182,7 +204,7 @@ function useFoundCode() {
     setFound(after);
     if (after.current && after.current.text !== before.current?.text) {
       try {
-        history.save(after.current.text, Date.now());
+        history.save(after.current.text, after.current.type, Date.now());
       } catch {
         // A full phone must not stop the text from being shown and copied.
       }

@@ -5,6 +5,9 @@ Things only a real phone can show. Do these before each release.
 ## Scanning
 - [ ] The outline sits on the code and follows it as the phone moves.
 - [ ] A printed code, a code on a screen and a code in dim light all scan.
+- [ ] A shop product's barcode scans, and the digits match those printed under it. Try five products.
+- [ ] A long barcode, such as one on a parcel, scans with the phone upright.
+- [ ] A barcode in a photo is read and named correctly.
 - [ ] With two codes side by side, the text doesn't jump between them.
 - [ ] Moving to another code switches to it within about a second.
 - [ ] Holding the phone sideways still reads a code. (The outline may sit in the wrong place.)

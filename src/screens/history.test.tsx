@@ -24,8 +24,8 @@ beforeEach(() => {
 });
 
 test('history lists newest first and opens one', async () => {
-  const older = history.save('https://example.com/meniu', 1);
-  history.save('WIFI:T:WPA;S:Casa;P:x;;', 2);
+  const older = history.save('https://example.com/meniu', 'qr', 1);
+  history.save('WIFI:T:WPA;S:Casa;P:x;;', 'qr', 2);
   await render(<HistoryScreen />);
   expect(rows()).toEqual(['Casa', 'example.com/meniu']);
   await press(/^example\.com\/meniu/);
@@ -34,8 +34,8 @@ test('history lists newest first and opens one', async () => {
 
 test('clearing asks first', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  history.setKept(history.save('kept one', 1).id, true);
-  history.save('other', 2);
+  history.setKept(history.save('kept one', 'qr', 1).id, true);
+  history.save('other', 'qr', 2);
   await render(<HistoryScreen />);
   await press('Clear history');
   expect(alert.mock.calls[0][0]).toBe('Clear history');
@@ -50,7 +50,7 @@ test('clearing asks first', async () => {
 });
 
 test('kept scans are marked', async () => {
-  history.setKept(history.save('kept one', 1).id, true);
+  history.setKept(history.save('kept one', 'qr', 1).id, true);
   await render(<HistoryScreen />);
   expect(screen.getByRole('button', { name: /^kept one, .*, Kept$/ })).toBeTruthy();
 });
@@ -63,11 +63,19 @@ test('empty history', async () => {
 
 test('dates avoid options that Android may not support', async () => {
   const format = jest.spyOn(Date.prototype, 'toLocaleString');
-  history.save('a', 1);
+  history.save('a', 'qr', 1);
   await render(<HistoryScreen />);
   expect(format).toHaveBeenCalled();
   for (const [, options] of format.mock.calls) {
     expect(options).not.toHaveProperty('dateStyle');
     expect(options).not.toHaveProperty('timeStyle');
   }
+});
+
+test('each scan names its type', async () => {
+  history.save('5941234567899', 'ean13', 1);
+  history.save('a', 'qr', 2);
+  await render(<HistoryScreen />);
+  expect(screen.getByRole('button', { name: /^5941234567899, EAN-13, / })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^a, QR code, / })).toBeTruthy();
 });

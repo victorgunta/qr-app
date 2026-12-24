@@ -1,9 +1,9 @@
 # QR app
 
-An Android app that reads QR codes with the camera or from a saved image, and copies the exact text in one tap. Scans stay on the phone.
+An Android app that reads QR codes and barcodes with the camera or from a saved image, and copies the exact text in one tap. Scans stay on the phone.
 
 - Design: `docs/superpowers/specs/2026-12-24-qr-app-design.md`
-- Build plan: `docs/superpowers/plans/2026-12-24-qr-scanner-v1.md`
+- Build plans: `docs/superpowers/plans`
 - Checks to do on a real phone: `docs/phone-check.md`
 
 ## Try it on your phone
@@ -50,7 +50,7 @@ npm run typecheck
 | Folder | What it does |
 | --- | --- |
 | `src/app` | The three screens: camera, result, history |
-| `src/codes` | Works out whether a code is a link, phone, email, Wi-Fi or text |
+| `src/codes` | Names the type of code, and works out whether it holds a link, phone, email, Wi-Fi or text |
 | `src/scan` | Chooses the current code and reads its exact text |
 | `src/history` | Saves scans on the phone |
 | `src/ui` | Buttons, the bar and the outline |

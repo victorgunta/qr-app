@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { parseCode } from '../codes/parse';
+import { typeName } from '../codes/types';
 import { history } from '../history/db';
 import type { Scan } from '../history/store';
 import { phoneLanguage, t } from '../strings';
@@ -62,14 +63,21 @@ function Row({ scan }: { scan: Scan }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[label, date, ...(scan.kept ? [t('kept')] : [])].join(', ')}
+      accessibilityLabel={[
+        label,
+        typeName(scan.type),
+        date,
+        ...(scan.kept ? [t('kept')] : []),
+      ].join(', ')}
       onPress={() => router.push(`/result/${scan.id}`)}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <View style={styles.rowText}>
         <Text testID="label" numberOfLines={1} style={styles.label}>
           {label}
         </Text>
-        <Text style={styles.date}>{date}</Text>
+        <Text style={styles.date}>
+          {typeName(scan.type)}, {date}
+        </Text>
       </View>
       {scan.kept && <Icon name="keep" color={colors.pine} filled />}
     </Pressable>

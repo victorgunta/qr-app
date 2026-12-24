@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { parseCode } from '../../codes/parse';
+import { typeName } from '../../codes/types';
 import { history } from '../../history/db';
 import type { Scan } from '../../history/store';
 import { t } from '../../strings';
@@ -53,6 +54,7 @@ function Result({ scan }: { scan: Scan }) {
         {code.kind === 'wifi' && !code.password && (
           <Text style={styles.note}>{t('noPassword')}</Text>
         )}
+        <Text style={styles.type}>{typeName(scan.type)}</Text>
       </ScrollView>
 
       {cantOpen && (
@@ -95,6 +97,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.decoded, fontSize: 34, lineHeight: 42, color: colors.pine },
   longLabel: { fontSize: 22, lineHeight: 32 },
   note: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 25, color: colors.muted },
+  type: { marginTop: 6, fontFamily: fonts.medium, fontSize: 15, color: colors.muted },
   alert: {
     paddingTop: 12,
     fontFamily: fonts.medium,

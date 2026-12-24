@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Linking, Share } from 'react-native';
 
 import ResultScreen from '../app/result/[id]';
+import type { CodeType } from '../codes/types';
 import { history } from '../history/db';
 
 let mockId = '1';
@@ -21,8 +22,8 @@ jest.mock('../history/db', () => ({
 }));
 
 const WIFI = 'WIFI:T:WPA;S:Casa;P:secret12;;';
-const open = async (text: string) => {
-  mockId = String(history.save(text, 1).id);
+const open = async (text: string, type: CodeType = 'qr') => {
+  mockId = String(history.save(text, type, 1).id);
   await render(<ResultScreen />);
 };
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -107,4 +108,14 @@ test.each(['9999', 'abc'])('missing scan %s returns to the camera', async (id) =
   mockId = id;
   await render(<ResultScreen />);
   expect(screen.getByText('redirect to /')).toBeTruthy();
+});
+
+test('a barcode shows its type and number, and nothing to open', async () => {
+  await open('5941234567899', 'ean13');
+  expect(screen.getByText('5941234567899')).toBeTruthy();
+  expect(screen.getByText('EAN-13')).toBeTruthy();
+  for (const action of ['Open link', 'Call', 'Write'])
+    expect(screen.queryByText(action)).toBeNull();
+  await press('Copy');
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith('5941234567899');
 });

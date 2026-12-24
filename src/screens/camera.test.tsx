@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { AppState, BackHandler, Linking } from 'react-native';
 
 import CameraScreen from '../app/index';
+import { codeTypes } from '../codes/types';
 import { history } from '../history/db';
 
 let mockCameraProps: Record<string, any> | null = null;
@@ -29,7 +30,15 @@ jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useIsFocused: () => mockFocused }));
 jest.mock('../history/db', () => ({
-  history: { save: jest.fn((text: string) => ({ id: 7, text, scannedAt: 0, kept: false })) },
+  history: {
+    save: jest.fn((text: string, type: string) => ({
+      id: 7,
+      text,
+      type,
+      scannedAt: 0,
+      kept: false,
+    })),
+  },
 }));
 
 const WIFI = 'WIFI:T:WPA;S:Casa;P:secret12;;';
@@ -82,7 +91,7 @@ test('says where to point, and has no version 2 controls', async () => {
   await render(<CameraScreen />);
   expect(screen.getByText('Point at a code')).toBeTruthy();
   expect(screen.queryByText('Type')).toBeNull();
-  expect(mockCameraProps!.barcodeScannerSettings).toEqual({ barcodeTypes: ['qr'] });
+  expect(mockCameraProps!.barcodeScannerSettings).toEqual({ barcodeTypes: codeTypes });
 });
 
 test('one tap copies the exact text', async () => {
@@ -119,7 +128,7 @@ test('a scan is saved once while it stays in view', async () => {
     await wait(100);
   }
   expect(history.save).toHaveBeenCalledTimes(1);
-  expect(history.save).toHaveBeenCalledWith(LINK, expect.any(Number));
+  expect(history.save).toHaveBeenCalledWith(LINK, 'qr', expect.any(Number));
 });
 
 test('the outline goes when the code leaves the view, and the text stays', async () => {
@@ -168,10 +177,10 @@ test('photo with a code', async () => {
   jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([code(LINK)]);
   await render(<CameraScreen />);
   await press('Photos');
-  expect(Camera.scanFromURLAsync).toHaveBeenCalledWith('file:///a.jpg', ['qr']);
+  expect(Camera.scanFromURLAsync).toHaveBeenCalledWith('file:///a.jpg', codeTypes);
   expect(screen.getByText('example.com/meniu')).toBeTruthy();
   expect(screen.queryByTestId('outline')).toBeNull();
-  expect(history.save).toHaveBeenCalledWith(LINK, expect.any(Number));
+  expect(history.save).toHaveBeenCalledWith(LINK, 'qr', expect.any(Number));
 });
 
 test('photo without a code', async () => {
@@ -179,9 +188,9 @@ test('photo without a code', async () => {
   jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([]);
   await render(<CameraScreen />);
   await press('Photos');
-  expect(screen.getByText('No QR code in this photo. Try another one.')).toBeTruthy();
+  expect(screen.getByText('No code in this photo. Try another one.')).toBeTruthy();
   await wait(4000);
-  expect(screen.queryByText('No QR code in this photo. Try another one.')).toBeNull();
+  expect(screen.queryByText('No code in this photo. Try another one.')).toBeNull();
 });
 
 test('unreadable photo', async () => {
@@ -292,4 +301,28 @@ test('a scan still shows when it cannot be saved', async () => {
   await scan(LINK);
   await press('Copy');
   expect(Clipboard.setStringAsync).toHaveBeenCalledWith(LINK);
+});
+
+test('a barcode shows after two reads and copies its number', async () => {
+  await render(<CameraScreen />);
+  const read = () =>
+    act(async () => {
+      mockCameraProps!.onBarcodeScanned({ ...code('5941234567899'), type: 'ean13' });
+    });
+  await read();
+  expect(screen.queryByText('Copy')).toBeNull();
+  await read();
+  await press('Copy');
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith('5941234567899');
+  expect(history.save).toHaveBeenCalledWith('5941234567899', 'ean13', expect.any(Number));
+});
+
+test('a barcode in a photo is read at once, from its numeric type', async () => {
+  pick();
+  const fromPhoto = { ...code('5941234567899'), type: 32 as unknown as string };
+  jest.mocked(Camera.scanFromURLAsync).mockResolvedValue([fromPhoto]);
+  await render(<CameraScreen />);
+  await press('Photos');
+  expect(screen.getByText('5941234567899')).toBeTruthy();
+  expect(history.save).toHaveBeenCalledWith('5941234567899', 'ean13', expect.any(Number));
 });
