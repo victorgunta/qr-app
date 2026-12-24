@@ -61,5 +61,5 @@ test('a scan that no longer exists leads back to one camera screen', async () =>
   await start('/result/9999');
   await act(async () => {});
   expect(screen).toHavePathname('/');
-  expect(screen.getByText('Point at a code')).toBeTruthy();
+  expect(screen.getByText('Point at a code or any text')).toBeTruthy();
 });

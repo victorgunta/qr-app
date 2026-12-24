@@ -45,7 +45,7 @@ export default function HistoryScreen() {
         contentContainerStyle={styles.list}
       />
       {scans.some(({ kept }) => !kept) && (
-        <PrimaryButton quiet label={t('clearHistory')} onPress={askToClear} />
+        <PrimaryButton tone="quiet" label={t('clearHistory')} onPress={askToClear} />
       )}
     </SheetScreen>
   );

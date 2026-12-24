@@ -2,16 +2,30 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, fonts, radius } from '../theme';
 
-type Props = { label: string; onPress: () => void; quiet?: boolean };
+const tones = {
+  pine: { button: { backgroundColor: colors.pine }, label: { color: colors.white } },
+  quiet: { button: { backgroundColor: colors.mist }, label: { color: colors.pine } },
+  celadon: { button: { backgroundColor: colors.celadon }, label: { color: colors.pine } },
+};
 
-export function PrimaryButton({ label, onPress, quiet = false }: Props) {
+type Props = {
+  label: string;
+  onPress: () => void;
+  tone?: keyof typeof tones;
+  disabled?: boolean;
+};
+
+export function PrimaryButton({ label, onPress, tone = 'pine', disabled = false }: Props) {
+  const { button, label: text } = tones[disabled ? 'quiet' : tone];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, quiet && styles.quiet, pressed && { opacity: 0.8 }]}>
-      <Text style={[styles.label, quiet && styles.quietLabel]}>{label}</Text>
+      style={({ pressed }) => [styles.button, button, pressed && { opacity: 0.8 }]}>
+      <Text style={[styles.label, text, disabled && { color: colors.muted }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -23,11 +37,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: radius.control,
-    backgroundColor: colors.pine,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quiet: { backgroundColor: colors.mist },
-  label: { fontFamily: fonts.semibold, fontSize: 18, color: colors.white, textAlign: 'center' },
-  quietLabel: { color: colors.pine },
+  label: { fontFamily: fonts.semibold, fontSize: 18, textAlign: 'center' },
 });

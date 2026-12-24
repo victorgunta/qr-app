@@ -13,7 +13,7 @@ import { codeImage } from './image';
 
 /** Reads the finished file the way another phone would: from its picture alone. */
 function readBack(kind: Kind, text: string) {
-  const { data, width, height } = PNG.sync.read(Buffer.from(codeImage(encode(kind, text)!)));
+  const { data, width, height } = PNG.sync.read(Buffer.from(codeImage(encode(kind, text)!).png));
   const grey = new Uint8ClampedArray(width * height).map((_, i) => data[i * 4]);
   const reader = new MultiFormatReader();
   reader.setHints(
@@ -74,7 +74,7 @@ test.each([
   ['code128', 'x'.repeat(80)],
   ['ean13', '594123456789'],
 ] as [Kind, string][])('%s has a clear white margin and a sensible size', (kind, text) => {
-  const { data, width, height } = PNG.sync.read(Buffer.from(codeImage(encode(kind, text)!)));
+  const { data, width, height } = PNG.sync.read(Buffer.from(codeImage(encode(kind, text)!).png));
   const dark = (x: number, y: number) => data[(y * width + x) * 4] === 0;
   const columns = [...Array(width).keys()].filter((x) => dark(x, Math.floor(height / 3)));
   const modules = encode(kind, text)!.modules[0].length;

@@ -52,6 +52,10 @@ export function createHistory(db: Db) {
       const row = db.getAllSync<Row>(`SELECT ${COLUMNS} FROM scans WHERE id = ?`, [id])[0];
       return row ? toScan(row) : null;
     },
+    find(text: string): Scan | null {
+      const row = db.getAllSync<Row>(`SELECT ${COLUMNS} FROM scans WHERE text = ?`, [text])[0];
+      return row ? toScan(row) : null;
+    },
     list(): Scan[] {
       return db
         .getAllSync<Row>(`SELECT ${COLUMNS} FROM scans ORDER BY scannedAt DESC, id DESC`, [])

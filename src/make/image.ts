@@ -11,8 +11,9 @@ const QR_MARGIN = 4;
 const BAR_MARGIN = 11;
 
 /** The finished code as a PNG file, black on white with the margin scanners need. */
-export function codeImage(code: Encoded): Uint8Array {
-  return toPng(code.kind === 'qr' ? drawQr(code.modules) : drawBars(code));
+export function codeImage(code: Encoded): { png: Uint8Array; width: number; height: number } {
+  const picture = code.kind === 'qr' ? drawQr(code.modules) : drawBars(code);
+  return { png: toPng(picture), width: picture.width, height: picture.height };
 }
 
 function blank(width: number, height: number): Picture {

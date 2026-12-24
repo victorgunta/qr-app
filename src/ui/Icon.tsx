@@ -12,6 +12,7 @@ const shapes = {
       <Path d="M15.5 5.5v-1h-11v11h1" />
     </>
   ),
+  edit: <Path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3" />,
   history: (
     <>
       <Circle cx="12" cy="12" r="8.5" />
@@ -27,7 +28,17 @@ const shapes = {
       <Circle cx="15.5" cy="9" r="1.2" />
     </>
   ),
+  qr: (
+    <>
+      <Rect x="4.5" y="4.5" width="5.5" height="5.5" rx="1" />
+      <Rect x="14" y="4.5" width="5.5" height="5.5" rx="1" />
+      <Rect x="4.5" y="14" width="5.5" height="5.5" rx="1" />
+      <Path d="M14 14h2v2M19.5 14v2M14 19.5h2M19.5 19.5h-.1" />
+    </>
+  ),
+  save: <Path d="M12 4v11M8 11.5l4 4 4-4M5 20h14" />,
   share: <Path d="M12 15V4M8 7.5 12 3.5l4 4M5 12v8h14v-8" />,
+  type: <Path d="M5 6h14M12 6v13M9 19h6M5 6v2.5M19 6v2.5" />,
   tick: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
 };
 

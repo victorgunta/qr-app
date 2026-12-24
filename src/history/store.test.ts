@@ -47,6 +47,11 @@ test('a scan can stop being kept', () => {
 });
 test('quotes and diacritics survive', () =>
   expect(h.save(`O'Brutărie "ș"`, 'qr', 1).text).toBe(`O'Brutărie "ș"`));
+test('finds a scan by its text', () => {
+  h.save('a', 'qr', 1);
+  expect(h.find('a')?.scannedAt).toBe(1);
+  expect(h.find('b')).toBeNull();
+});
 test('missing id', () => expect(h.get(999)).toBeNull());
 test('history survives the app restarting', () => {
   const db = memoryDb();
