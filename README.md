@@ -1,6 +1,6 @@
 # QR app
 
-An Android app that reads QR codes and barcodes with the camera or from a saved image, and copies the exact text in one tap. Scans stay on the phone.
+An Android app that reads QR codes and barcodes with the camera or from a saved image, and copies the exact text in one tap. It also turns typed text, or text in a photo, into a QR code, Code 128 or EAN-13. Everything stays on the phone.
 
 - Design: `docs/superpowers/specs/2026-12-24-qr-app-design.md`
 - Build plans: `docs/superpowers/plans`
@@ -15,7 +15,7 @@ npm install
 npm start
 ```
 
-Scan the code in the terminal with Expo Go. The phone and computer must be on the same Wi-Fi network. Expo Go shows its own name and icon; everything else behaves like the finished app.
+Scan the code in the terminal with Expo Go. The phone and computer must be on the same Wi-Fi network. Expo Go shows its own name and icon, and **it can't read text from photos**: that part needs the installable app below. Everything else works.
 
 ## Make an app you can install
 
@@ -49,9 +49,11 @@ npm run typecheck
 
 | Folder | What it does |
 | --- | --- |
-| `src/app` | The three screens: camera, result, history |
+| `src/app` | The screens: camera, result, history, text, finished code |
 | `src/codes` | Names the type of code, and works out whether it holds a link, phone, email, Wi-Fi or text |
 | `src/scan` | Chooses the current code and reads its exact text |
+| `src/read` | Reads the text in a photo |
+| `src/make` | Checks the text, draws the code as a picture, saves and shares it |
 | `src/history` | Saves scans on the phone |
 | `src/ui` | Buttons, the bar and the outline |
 | `src/strings.ts` | All text, in English and Romanian |

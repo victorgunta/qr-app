@@ -15,6 +15,22 @@ Things only a real phone can show. Do these before each release.
 - [ ] The light turns on and off.
 - [ ] A photo with a code is read. A photo without one says so.
 
+## Text from a photo
+Needs the installable app, not Expo Go.
+- [ ] Photograph 10 to 15 real signs, business cards and labels. Note how many need heavy correction: more than 3 in 15 is too many.
+- [ ] Romanian letters (ă, â, î, ș, ț) are read correctly.
+- [ ] The boxes sit on the lines of text, for photos taken upright and sideways, and for photos from the gallery.
+- [ ] Tapping a line lifts it and adds it to the text. Tapping again takes it out.
+- [ ] With the keyboard open, the text box and "Make the code" are both visible.
+
+## Making codes
+- [ ] A QR code, a Code 128 and an EAN-13 made here all scan with a **different** phone.
+- [ ] The same three scan when printed about 4 cm wide.
+- [ ] A QR code with Romanian letters scans correctly on an iPhone and on another Android phone.
+- [ ] Share sends the picture through WhatsApp and email, and it still scans.
+- [ ] Save image puts it in the gallery. On Android 10 or older, it asks first.
+- [ ] A kept code can be opened from History and shown again with "Code".
+
 ## Copying and opening
 - [ ] Copy, then paste into another app: the text is exact, diacritics included.
 - [ ] On a Wi-Fi code, Copy password pastes only the password.

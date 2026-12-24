@@ -74,7 +74,7 @@ function LineButton({ line: { text, frame }, scale, room, picked, onPress }: Lin
       onPress={onPress}
       style={[styles.line, place, picked && { zIndex: 1 }]}>
       {picked ? (
-        <Strip text={text} size={Math.min(30, Math.max(14, frame.height * scale * 0.8))} />
+        <Strip text={text} size={Math.min(30, Math.max(14, frame.height * scale * 0.72))} />
       ) : (
         <View style={styles.found} />
       )}

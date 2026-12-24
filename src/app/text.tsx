@@ -71,7 +71,8 @@ function Editor({ draft: { photo, ...start } }: { draft: Draft }) {
       <View style={[styles.sheet, photo ? styles.withPhoto : { flex: 1 }]}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+          style={photo && styles.shrink}
+          contentContainerStyle={styles.content}>
           <View style={styles.head}>
             <Text accessibilityRole="header" style={styles.title}>
               {t('textTitle')}
@@ -114,12 +115,14 @@ function Editor({ draft: { photo, ...start } }: { draft: Draft }) {
               />
             </View>
           )}
+        </ScrollView>
+        <View style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]}>
           <PrimaryButton
             label={t('makeCode')}
             disabled={ready === '' || problem !== null}
             onPress={make}
           />
-        </ScrollView>
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -158,7 +161,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   withPhoto: { flexShrink: 1, maxHeight: '62%', marginTop: -24 },
-  content: { paddingTop: 24, paddingHorizontal: 28, gap: 14 },
+  shrink: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingTop: 24, paddingBottom: 12, paddingHorizontal: 28, gap: 14 },
+  bottom: { paddingTop: 8, paddingHorizontal: 28 },
   head: {
     minHeight: 56,
     flexDirection: 'row',
